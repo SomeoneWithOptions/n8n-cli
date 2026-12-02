@@ -148,13 +148,9 @@ func TestPromotionProjectApplyExpectedPreviewRevision(t *testing.T) {
 	if f.requestCount() != before {
 		t.Errorf("invalid revisions reached the instance")
 	}
-	for _, args := range [][]string{
-		{"promotion", "environment", "apply", cliEnvironmentID, "--expected-preview-revision", cliPreviewRevision, "--yes"},
-		{"promotion", "project", "promote", "p", "--workflow-id", "w", "--expected-preview-revision", cliPreviewRevision, "--yes"},
-	} {
-		if got := f.run(args...); got.code == ExitSuccess || !strings.Contains(got.stderr, "unknown flag") {
-			t.Errorf("%v = %+v, want unknown flag", args, got)
-		}
+	// The connection generation predates preview revisions.
+	if got := f.run("promotion", "apply-continue", "conn-1", "--expected-preview-revision", cliPreviewRevision, "--yes"); got.code == ExitSuccess || !strings.Contains(got.stderr, "unknown flag") {
+		t.Errorf("connection apply-continue = %+v, want unknown flag", got)
 	}
 }
 

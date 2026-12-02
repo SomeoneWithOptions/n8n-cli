@@ -13,7 +13,8 @@ import (
 const MaxPromotionChangeDetailKeys = 50
 
 // PromotionChangeDetailsRequest reads the content of changed resources of a
-// change preview (n8n 2.49 and later). CommitSHA is the preview's commitSha
+// project change preview (n8n 2.49 and later) or a whole-instance Apply
+// preview (2.50 and later). CommitSHA is the preview's commitSha
 // and is always sent: null when the preview had none. Keys are resource keys
 // from the preview.
 type PromotionChangeDetailsRequest struct {

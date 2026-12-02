@@ -1695,10 +1695,19 @@ type promotionApplyStoppedError struct {
 	// target is promotionTargetConnection, promotionTargetProject, or
 	// promotionTargetEnvironment.
 	target string
+	// promote marks a project promote (n8n 2.50 and later) that pushed
+	// nothing, rather than an apply.
+	promote bool
 }
 
 func (e *promotionApplyStoppedError) Error() string {
 	target := cmp.Or(e.target, promotionTargetConnection)
+	if e.promote {
+		if e.status == n8n.PromotionPromoteStatusPreviewChanged {
+			return fmt.Sprintf("promotion promote of %s %s stopped because the project or its branch changed since the Promote preview was reviewed; nothing was pushed", target, e.id)
+		}
+		return fmt.Sprintf("promotion promote of %s %s answered unknown status %q; check the remote branch before assuming anything was pushed", target, e.id, e.status)
+	}
 	switch e.status {
 	case n8n.PromotionApplyStatusBlocked:
 		return fmt.Sprintf("promotion apply of %s %s was blocked by its pre-import check; nothing was applied", target, e.id)
@@ -1761,6 +1770,21 @@ func finishPromotionApplyTarget(opts Options, id string, result *n8n.ApplyPromot
 		fmt.Fprintln(opts.Streams.Err, "This CLI does not know the apply status; read the full result with --output json.")
 	}
 	return &promotionApplyStoppedError{id: id, status: result.Status, target: target}
+}
+
+// finishPromotionPromote writes the next-step hint for a project promote that
+// pushed nothing (n8n 2.50 and later) and returns the matching error; a
+// promoted result returns nil.
+func finishPromotionPromote(opts Options, id string, result *n8n.PromotePromotionResult) error {
+	if result.Promoted() {
+		return nil
+	}
+	if result.Status == n8n.PromotionPromoteStatusPreviewChanged {
+		fmt.Fprintf(opts.Streams.Err, "Nothing was pushed: the project or its branch changed since the Promote preview was reviewed. Review it again with 'n8n promotion project changes %s promote --output json', then re-run 'n8n promotion project promote %s' with the new revision.\n", id, id)
+	} else {
+		fmt.Fprintln(opts.Streams.Err, "This CLI does not know the promote status; read the full result with --output json.")
+	}
+	return &promotionApplyStoppedError{id: id, status: result.Status, target: promotionTargetProject, promote: true}
 }
 
 func promotionNeedsConfirmation(check *n8n.PromotionApplyPreflight) bool {
@@ -1959,6 +1983,12 @@ func writePromotionPromoteOutput(opts Options, resolution config.Resolution, res
 
 func writePromotionPromoteResult(opts Options, resolution config.Resolution, result *n8n.PromotePromotionResult) error {
 	tw := tabwriter.NewWriter(opts.Streams.Out, 0, 0, 2, ' ', 0)
+	if !result.Promoted() {
+		fmt.Fprintf(tw, "Not promoted:\t%s\n", emptyDash(result.SourceID()))
+		fmt.Fprintf(tw, "Status:\t%s\n", result.Status)
+		fmt.Fprintf(tw, "Instance:\t%s\n", resolution.URL)
+		return tw.Flush()
+	}
 	fmt.Fprintf(tw, "Promoted:\t%s\n", emptyDash(result.SourceID()))
 	if result.EnvironmentID != "" {
 		fmt.Fprintf(tw, "Environment:\t%s\n", result.EnvironmentID)
@@ -2382,6 +2412,8 @@ var promotionScopeNames = map[string][2]string{
 	"project change-details apply":   {"promotions:apply", "promotions:apply"},
 	"project change-details promote": {"promotions:promote", "promotions:promote"},
 	"environment apply":              {"promotions:apply", "gitConnection:pull"},
+	"environment changes":            {"promotions:apply", "promotions:apply"},
+	"environment change-details":     {"promotions:apply", "promotions:apply"},
 	"environment apply-continue":     {"promotions:apply", "gitConnection:pull"},
 	"provider repositories":          {"promotions:discover", "gitConnection:discover"},
 	"provider branches":              {"promotions:discover", "gitConnection:discover"},

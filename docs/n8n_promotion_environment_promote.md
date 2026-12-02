@@ -8,8 +8,9 @@ Export every team project, commit it, and push through an
 instance-scope promote environment (n8n 2.46 and later) to its base
 branch or a new timestamped branch (the result names it). Before 2.46
 use 'n8n promotion promote' with a connection. Start with 'n8n
-promotion environment list --direction promote' and connect it first
-with 'n8n promotion environment connect'. Personal projects are
+promotion environment list --direction promote'. Before n8n 2.50
+connect it first with 'n8n promotion environment connect'; later
+versions prepare it on demand. Personal projects are
 ignored, and project links do not select what is promoted; for one
 project's workflows use 'n8n promotion project promote'. A workflow on
 the branch that moved to a personal project, or to another team project

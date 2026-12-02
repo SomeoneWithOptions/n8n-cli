@@ -6,8 +6,9 @@ Remove the local checkout of a promotion environment
 
 Remove the local checkout of one promotion environment. The
 environment, its credentials, its trusted SSH host keys, and its
-project links are kept, but promote and apply through it stop working
-until 'connect' runs again.
+project links are kept. Before n8n 2.50 promote and apply through it
+stop working until 'connect' runs again; later versions prepare it
+again on demand.
 
 Interactive runs ask for confirmation; non-interactive runs require
 --yes. Requires promotions:connect (gitConnection:clone on n8n 2.46).

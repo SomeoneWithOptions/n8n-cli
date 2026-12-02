@@ -7,7 +7,9 @@ Prepare the local checkout of a promotion environment
 Prepare one promotion environment on the instance that handles the
 request; for a Git provider this clones the configured branch into
 local storage. Connecting one environment does not make another
-ready.
+ready. From n8n 2.50 connecting is optional: other commands prepare the
+environment when they need it. Before 2.50 promote, apply, and the
+previews need it first.
 
 Connecting is safe to repeat and changes no project content by itself,
 so it needs no confirmation. Connect again after 'get' reports a

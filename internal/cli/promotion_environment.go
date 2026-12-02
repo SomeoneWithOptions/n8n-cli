@@ -43,13 +43,16 @@ func newPromotionEnvironmentCommand(opts Options) *cobra.Command {
 			"Start with 'list' to find the environment ID, then 'get' to read it,\n" +
 			"'create' to add one on a provider, or 'update' to change its name,\n" +
 			"provider, remote, or settings. 'connect' prepares the local checkout\n" +
-			"and 'disconnect' removes it. Link team projects to a projects-scope\n" +
+			"(optional from n8n 2.50, where other commands prepare it on demand) and\n" +
+			"'disconnect' removes it. Link team projects to a projects-scope\n" +
 			"environment under 'project'. The instance can have one environment for\n" +
 			"each direction.\n\n" +
-			"Sync the whole instance through the connected instance-scope\n" +
-			"environment: 'promote' pushes every team project to a promote\n" +
-			"environment; 'apply' imports an apply environment's branch, and\n" +
-			"'apply-continue' finishes an apply that its check blocked. For selected\n" +
+			"Sync the whole instance through the instance-scope environment:\n" +
+			"'promote' pushes every team project to a promote environment;\n" +
+			"'changes' previews what applying an apply environment's branch changes\n" +
+			"and 'change-details' reads the content of those changes (n8n 2.50 and\n" +
+			"later); 'apply' imports the branch, and 'apply-continue' finishes an\n" +
+			"apply that its check blocked. For selected\n" +
 			"workflows of one project use 'n8n promotion project changes', 'apply',\n" +
 			"and 'promote'.\n\n" +
 			"Deleting an environment removes its project links and local checkout;\n" +
@@ -57,8 +60,8 @@ func newPromotionEnvironmentCommand(opts Options) *cobra.Command {
 		Example: "  n8n promotion environment list\n" +
 			"  n8n promotion environment get ENVIRONMENT_ID\n" +
 			"  n8n promotion environment create --input environment.json\n" +
-			"  n8n promotion environment connect ENVIRONMENT_ID\n" +
-			"  n8n promotion environment apply ENVIRONMENT_ID --yes\n" +
+			"  n8n promotion environment changes ENVIRONMENT_ID --output json > changes.json\n" +
+			"  n8n promotion environment apply ENVIRONMENT_ID --expected-from changes.json --yes\n" +
 			"  n8n promotion environment promote ENVIRONMENT_ID --commit-message \"sync\" --yes\n" +
 			"  n8n promotion environment project add ENVIRONMENT_ID PROJECT_ID",
 		Args: cobra.NoArgs,
@@ -74,6 +77,8 @@ func newPromotionEnvironmentCommand(opts Options) *cobra.Command {
 		newPromotionEnvironmentDisconnectCommand(opts),
 		newPromotionEnvironmentProjectCommand(opts),
 		newPromotionEnvironmentMissingProjectsCommand(opts),
+		newPromotionEnvironmentChangesCommand(opts),
+		newPromotionEnvironmentChangeDetailsCommand(opts),
 		newPromotionEnvironmentPromoteCommand(opts),
 		newPromotionSelectionCommand(opts, "apply", promotionTargetEnvironment),
 		newPromotionSelectionCommand(opts, "apply-continue", promotionTargetEnvironment),
@@ -224,8 +229,9 @@ func newPromotionEnvironmentCreateCommand(opts Options) *cobra.Command {
 			"json' (id, provider, checkout, createdAt, updatedAt,\n" +
 			"remote.repositoryPath) are dropped with a note on stderr; other unknown\n" +
 			"fields and trailing JSON documents are refused before transport.\n" +
-			"Requires promotions:create (gitConnection:create on n8n 2.46). Follow\n" +
-			"with 'n8n promotion environment connect ENVIRONMENT_ID'.",
+			"Requires promotions:create (gitConnection:create on n8n 2.46). Before\n" +
+			"n8n 2.50 follow with 'n8n promotion environment connect ENVIRONMENT_ID';\n" +
+			"later versions prepare it on demand.",
 		Example: "  n8n promotion environment create --input environment.json\n" +
 			"  printf '%s\\n' '{\"name\":\"prod\",\"scope\":\"instance\",\"providerId\":\"PROVIDER_ID\",\"remote\":{\"schemaVersion\":1,\"remoteUrl\":\"git@example.com:org/repo.git\"},\"direction\":\"apply\",\"settings\":{\"schemaVersion\":1,\"branchName\":\"main\"}}' | n8n promotion environment create --input -",
 		Args: cobra.NoArgs,
@@ -475,7 +481,9 @@ func newPromotionEnvironmentConnectCommand(opts Options) *cobra.Command {
 		Long: "Prepare one promotion environment on the instance that handles the\n" +
 			"request; for a Git provider this clones the configured branch into\n" +
 			"local storage. Connecting one environment does not make another\n" +
-			"ready.\n\n" +
+			"ready. From n8n 2.50 connecting is optional: other commands prepare the\n" +
+			"environment when they need it. Before 2.50 promote, apply, and the\n" +
+			"previews need it first.\n\n" +
 			"Connecting is safe to repeat and changes no project content by itself,\n" +
 			"so it needs no confirmation. Connect again after 'get' reports a\n" +
 			"checkout that does not match the environment. Requires\n" +
@@ -517,8 +525,9 @@ func newPromotionEnvironmentDisconnectCommand(opts Options) *cobra.Command {
 		Short: "Remove the local checkout of a promotion environment",
 		Long: "Remove the local checkout of one promotion environment. The\n" +
 			"environment, its credentials, its trusted SSH host keys, and its\n" +
-			"project links are kept, but promote and apply through it stop working\n" +
-			"until 'connect' runs again.\n\n" +
+			"project links are kept. Before n8n 2.50 promote and apply through it\n" +
+			"stop working until 'connect' runs again; later versions prepare it\n" +
+			"again on demand.\n\n" +
 			"Interactive runs ask for confirmation; non-interactive runs require\n" +
 			"--yes. Requires promotions:connect (gitConnection:clone on n8n 2.46).",
 		Example: "  n8n promotion environment disconnect ENVIRONMENT_ID\n" +
@@ -545,7 +554,7 @@ func runPromotionEnvironmentDisconnect(ctx context.Context, opts Options, id str
 	if err != nil {
 		return err
 	}
-	question := fmt.Sprintf("Remove the local checkout of promotion environment %q on %s? The environment stays, but promote and apply through it stop working until it is connected again.", id, resolution.URL)
+	question := fmt.Sprintf("Remove the local checkout of promotion environment %q on %s? The environment stays; before n8n 2.50 promote and apply through it stop working until it is connected again.", id, resolution.URL)
 	if err := opts.confirmer(f.yes).Confirm(question); err != nil {
 		return err
 	}
@@ -577,8 +586,9 @@ func newPromotionEnvironmentPromoteCommand(opts Options) *cobra.Command {
 			"instance-scope promote environment (n8n 2.46 and later) to its base\n" +
 			"branch or a new timestamped branch (the result names it). Before 2.46\n" +
 			"use 'n8n promotion promote' with a connection. Start with 'n8n\n" +
-			"promotion environment list --direction promote' and connect it first\n" +
-			"with 'n8n promotion environment connect'. Personal projects are\n" +
+			"promotion environment list --direction promote'. Before n8n 2.50\n" +
+			"connect it first with 'n8n promotion environment connect'; later\n" +
+			"versions prepare it on demand. Personal projects are\n" +
 			"ignored, and project links do not select what is promoted; for one\n" +
 			"project's workflows use 'n8n promotion project promote'. A workflow on\n" +
 			"the branch that moved to a personal project, or to another team project\n" +
@@ -743,16 +753,17 @@ func newPromotionEnvironmentMissingProjectsCommand(opts Options) *cobra.Command 
 	cmd := &cobra.Command{
 		Use:   "missing-projects <environment-id>",
 		Short: "List branch projects missing on this instance (n8n 2.47 and later)",
-		Long: "Read the package at the branch tip of a connected instance-scope apply\n" +
+		Long: "Read the package at the branch tip of an instance-scope apply\n" +
 			"environment and list its team projects whose IDs do not exist on this\n" +
 			"instance. Projects match by ID, not by name; an ID a personal project\n" +
 			"uses counts as existing. Nothing changes.\n\n" +
 			"Create each listed project with its ID, e.g. 'n8n project create NAME\n" +
 			"--id PROJECT_ID', then apply its content with the project apply flow.\n" +
 			"An empty list means no setup is needed. Find the environment ID with\n" +
-			"'n8n promotion environment list --scope instance --direction apply' and\n" +
-			"connect it first with 'n8n promotion environment connect'. The route\n" +
-			"exists from n8n 2.47. Requires promotions:read.",
+			"'n8n promotion environment list --scope instance --direction apply'.\n" +
+			"Before n8n 2.50 connect it first with 'n8n promotion environment\n" +
+			"connect'. The route exists from n8n 2.47. Another operation on the same\n" +
+			"environment answers 423. Requires promotions:read.",
 		Example: "  n8n promotion environment missing-projects ENVIRONMENT_ID\n" +
 			"  n8n promotion environment missing-projects ENVIRONMENT_ID --output json",
 		Args: cobra.ExactArgs(1),
@@ -1076,4 +1087,102 @@ func promotionEnvironmentProjectSubject(id, projectID string) promotionSubject {
 		find: "'n8n promotion environment list' and 'n8n project list'",
 		alt:  promotionEnvironmentAlt,
 	}
+}
+
+func newPromotionEnvironmentChangesCommand(opts Options) *cobra.Command {
+	var f promotionEnvironmentConnectFlags
+	cmd := &cobra.Command{
+		Use:   "changes <environment-id>",
+		Short: "Preview a whole-instance apply (n8n 2.50 and later)",
+		Long: "Show what applying the branch tip of an instance-scope apply environment\n" +
+			"would change on this instance, for every project of the package, without\n" +
+			"changing anything. Find the environment ID with 'n8n promotion\n" +
+			"environment list --scope instance --direction apply'. Resources are not\n" +
+			"selectable: 'apply' applies the whole package. A team project the package\n" +
+			"does not hold is listed as deleted with everything it owns, and so are\n" +
+			"workflows and folders a kept project no longer holds. The check lists\n" +
+			"what blocks the Apply; a project-deletion conflict needs\n" +
+			"--confirm-destructive-changes on 'apply-continue'. Read the content of\n" +
+			"changed resources with 'n8n promotion environment change-details'.\n\n" +
+			"Save the JSON and pass it to 'n8n promotion environment apply\n" +
+			"--expected-from': it sends commitSha as the expected source and revision\n" +
+			"as the expected preview revision, so only what this preview shows is\n" +
+			"applied. Text shows the source, the revision, each resource's key, type,\n" +
+			"ID, name, and change, and the check; JSON is the full response.\n" +
+			"Another operation on the same environment answers 423. Requires\n" +
+			"promotions:apply and n8n 2.50 or later.",
+		Example: "  n8n promotion environment changes ENVIRONMENT_ID\n" +
+			"  n8n promotion environment changes ENVIRONMENT_ID --output json > changes.json",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runPromotionEnvironmentChanges(cmd.Context(), opts, args[0], f)
+		},
+	}
+	f.instance.register(cmd)
+	cmd.Flags().StringVar(&f.output, "output", outputText, "output format: text or json (JSON is the full preview, including source, commitSha, and revision)")
+	return cmd
+}
+
+func runPromotionEnvironmentChanges(ctx context.Context, opts Options, id string, f promotionEnvironmentConnectFlags) error {
+	if err := validateOutput(f.output); err != nil {
+		return err
+	}
+	if err := validatePromotionEnvironmentArg(id); err != nil {
+		return err
+	}
+	client, resolution, err := opts.apiClient(f.instance)
+	if err != nil {
+		return err
+	}
+	result, err := client.GetPromotionEnvironmentChanges(ctx, id)
+	if err != nil {
+		if n8n.IsNotFound(err) && promotionRouteMissing(err) {
+			return fmt.Errorf("%s answered 404 for the changes of promotion environment %q: either the ID does not exist (check it with 'n8n promotion environment list') or the instance predates n8n 2.50, which added the whole-instance preview; on older instances run 'n8n promotion environment apply' and review its blocked result: %w", resolution.URL, id, err)
+		}
+		return promotionAPIError(err, resolution, "environment changes", promotionEnvironmentSubject(id))
+	}
+	if len(result.Changed()) == 0 {
+		fmt.Fprintln(opts.Streams.Err, "No changes found: this instance already matches the branch.")
+	}
+	if check := result.Check; check != nil && !check.Empty() {
+		fmt.Fprintln(opts.Streams.Err, "An Apply of these changes would be blocked: resolve the listed items first.")
+		if promotionNeedsConfirmation(&check.PromotionApplyPreflight) {
+			fmt.Fprintln(opts.Streams.Err, "project-deletion and destructive-change conflicts are applied only with --confirm-destructive-changes on 'n8n promotion environment apply-continue'.")
+		}
+	}
+	if f.output == outputJSON {
+		return writeJSON(opts.Streams.Out, result)
+	}
+	return writePromotionChangesText(opts, result)
+}
+
+func newPromotionEnvironmentChangeDetailsCommand(opts Options) *cobra.Command {
+	var f promotionChangeDetailsFlags
+	cmd := &cobra.Command{
+		Use:   "change-details <environment-id>",
+		Short: "Read the content of changed resources in a whole-instance apply preview",
+		Long: "Read the content before and after the change of up to 50 resources of\n" +
+			"the whole-instance Apply preview (n8n 2.50 and later), without changing\n" +
+			"anything. Start with 'n8n promotion environment changes ENVIRONMENT_ID\n" +
+			"--output json > changes.json'. --from changes.json takes the preview's\n" +
+			"commitSha and, without --key, every changed resource; it also reports\n" +
+			"resources whose revision differs from the preview, which changed after\n" +
+			"it. Or pass --commit-sha with repeated --key values from the KEY column.\n" +
+			"The branch side is read at that commit, the instance side now. A data\n" +
+			"table that a deleted project owns but no workflow uses shows its current\n" +
+			"content as before. Credential content holds expressions only. Variable\n" +
+			"values are left out unless the API key and the user have variable:list.\n" +
+			"Requires promotions:apply.\n\n" +
+			"Text lists key, type, name, change, and data-table column changes; JSON is\n" +
+			"the full response with before and after content and missingKeys, the\n" +
+			"requested keys neither side holds anymore.",
+		Example: "  n8n promotion environment change-details ENVIRONMENT_ID --from changes.json --output json\n" +
+			"  n8n promotion environment change-details ENVIRONMENT_ID --commit-sha SHA --key KEY",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runPromotionChangeDetails(cmd, opts, promotionDetailsTarget{target: promotionTargetEnvironment, id: args[0], direction: "apply"}, f)
+		},
+	}
+	f.register(cmd, "promotion environment changes")
+	return cmd
 }

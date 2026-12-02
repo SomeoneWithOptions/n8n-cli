@@ -11,7 +11,14 @@ edit the command's Short, Long, Example or flag usage and run `make docs`.
 | [`n8n agent delete`](n8n_agent_delete.md) | Permanently delete an Agent |
 | [`n8n agent get`](n8n_agent_get.md) | Get one Agent with its configuration |
 | [`n8n agent list`](n8n_agent_list.md) | List Agents |
+| [`n8n agent update`](n8n_agent_update.md) | Replace the configuration of an Agent |
 | [`n8n agent`](n8n_agent.md) | Manage Agents |
+| [`n8n ai-preference create`](n8n_ai-preference_create.md) | Create an AI preference |
+| [`n8n ai-preference delete`](n8n_ai-preference_delete.md) | Permanently delete an AI preference |
+| [`n8n ai-preference get`](n8n_ai-preference_get.md) | Get one AI preference |
+| [`n8n ai-preference list`](n8n_ai-preference_list.md) | List AI preferences |
+| [`n8n ai-preference update`](n8n_ai-preference_update.md) | Replace an AI preference |
+| [`n8n ai-preference`](n8n_ai-preference.md) | Manage AI preferences |
 | [`n8n audit generate`](n8n_audit_generate.md) | Generate a security audit of the instance |
 | [`n8n audit`](n8n_audit.md) | Generate security audits of an n8n instance |
 | [`n8n community-package install`](n8n_community-package_install.md) | Install a community package |
@@ -177,6 +184,8 @@ edit the command's Short, Long, Example or flag usage and run `make docs`.
 | [`n8n promotion connection`](n8n_promotion_connection.md) | Manage promotion connections |
 | [`n8n promotion environment apply-continue`](n8n_promotion_environment_apply-continue.md) | Continue a reviewed environment apply after binding setup |
 | [`n8n promotion environment apply`](n8n_promotion_environment_apply.md) | Apply an environment's Git branch into this instance |
+| [`n8n promotion environment change-details`](n8n_promotion_environment_change-details.md) | Read the content of changed resources in a whole-instance apply preview |
+| [`n8n promotion environment changes`](n8n_promotion_environment_changes.md) | Preview a whole-instance apply (n8n 2.50 and later) |
 | [`n8n promotion environment connect`](n8n_promotion_environment_connect.md) | Prepare the local checkout of a promotion environment |
 | [`n8n promotion environment create`](n8n_promotion_environment_create.md) | Create a promotion environment |
 | [`n8n promotion environment delete`](n8n_promotion_environment_delete.md) | Permanently delete a promotion environment |
@@ -261,6 +270,7 @@ edit the command's Short, Long, Example or flag usage and run `make docs`.
 | [`n8n workflow history`](n8n_workflow_history.md) | List the saved versions of a workflow |
 | [`n8n workflow list`](n8n_workflow_list.md) | List workflows |
 | [`n8n workflow publish`](n8n_workflow_publish.md) | Publish a workflow so its triggers run |
+| [`n8n workflow run`](n8n_workflow_run.md) | Run a workflow up to a node, reusing earlier run data |
 | [`n8n workflow tag list`](n8n_workflow_tag_list.md) | List the tags attached to a workflow |
 | [`n8n workflow tag set`](n8n_workflow_tag_set.md) | Replace the tags of a workflow |
 | [`n8n workflow tag`](n8n_workflow_tag.md) | Read and replace the tags of a workflow |

@@ -2290,6 +2290,105 @@
       "phase": 40,
       "command": "n8n promotion project change-details",
       "status": "implemented"
+    },
+    {
+      "operationId": "updateAgent",
+      "method": "PUT",
+      "path": "/agents/{agentId}",
+      "tag": "Agent",
+      "scope": "agent:update",
+      "availability": "upstream-only",
+      "phase": 41,
+      "command": "n8n agent update",
+      "status": "implemented"
+    },
+    {
+      "operationId": "listAiPreferences",
+      "method": "GET",
+      "path": "/ai-preferences",
+      "tag": "AiPreference",
+      "scope": "aiPreference:list",
+      "availability": "upstream-only",
+      "phase": 42,
+      "command": "n8n ai-preference list",
+      "status": "implemented"
+    },
+    {
+      "operationId": "createAiPreference",
+      "method": "POST",
+      "path": "/ai-preferences",
+      "tag": "AiPreference",
+      "scope": "aiPreference:create",
+      "availability": "upstream-only",
+      "phase": 42,
+      "command": "n8n ai-preference create",
+      "status": "implemented"
+    },
+    {
+      "operationId": "getAiPreference",
+      "method": "GET",
+      "path": "/ai-preferences/{aiPreferenceId}",
+      "tag": "AiPreference",
+      "scope": "aiPreference:read",
+      "availability": "upstream-only",
+      "phase": 42,
+      "command": "n8n ai-preference get",
+      "status": "implemented"
+    },
+    {
+      "operationId": "updateAiPreference",
+      "method": "PUT",
+      "path": "/ai-preferences/{aiPreferenceId}",
+      "tag": "AiPreference",
+      "scope": "aiPreference:update",
+      "availability": "upstream-only",
+      "phase": 42,
+      "command": "n8n ai-preference update",
+      "status": "implemented"
+    },
+    {
+      "operationId": "deleteAiPreference",
+      "method": "DELETE",
+      "path": "/ai-preferences/{aiPreferenceId}",
+      "tag": "AiPreference",
+      "scope": "aiPreference:delete",
+      "availability": "upstream-only",
+      "phase": 42,
+      "command": "n8n ai-preference delete",
+      "status": "implemented"
+    },
+    {
+      "operationId": "getInstanceApplyChanges",
+      "method": "GET",
+      "path": "/promotions/environments/{promotionEnvironmentId}/changes",
+      "tag": "Promotions",
+      "scope": "promotions:apply",
+      "availability": "upstream-only",
+      "phase": 43,
+      "command": "n8n promotion environment changes",
+      "status": "implemented"
+    },
+    {
+      "operationId": "getInstanceApplyChangeDetails",
+      "method": "POST",
+      "path": "/promotions/environments/{promotionEnvironmentId}/changes/details",
+      "tag": "Promotions",
+      "scope": "promotions:apply",
+      "availability": "upstream-only",
+      "phase": 43,
+      "command": "n8n promotion environment change-details",
+      "status": "implemented"
+    },
+    {
+      "operationId": "runWorkflow",
+      "method": "POST",
+      "path": "/workflows/{workflowId}/run",
+      "tag": "Workflow",
+      "scope": "workflow:execute",
+      "availability": "upstream-only",
+      "phase": 44,
+      "command": "n8n workflow run",
+      "status": "implemented"
     }
   ]
 }

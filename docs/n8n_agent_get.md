@@ -7,7 +7,8 @@ Get one Agent with its configuration
 Get one Agent by ID, as listed by 'n8n agent list'. Text shows the project,
 publication, configuration hash, custom tool names, and channel
 integrations; JSON is the full Agent, including config and tools. The JSON
-can seed 'n8n agent create --input': read-only fields are dropped there.
+can seed 'n8n agent create --input' or 'n8n agent update --input':
+read-only fields are dropped there.
 Read-only; requires agent:read and n8n 2.49 or later.
 
 ```

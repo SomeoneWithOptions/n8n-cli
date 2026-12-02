@@ -41,12 +41,15 @@ func newWorkflowCommand(opts Options) *cobra.Command {
 			"and 'copy' writes one of them onto the other instance.\n\n" +
 			"Publishing is what n8n v1 called activating: a published workflow runs its\n" +
 			"triggers in production. 'archive' is the reversible soft delete and 'delete' is\n" +
-			"permanent; delete, unpublish and transfer ask for confirmation.",
+			"permanent; delete, unpublish and transfer ask for confirmation.\n\n" +
+			"'run' starts a manual execution up to one node, reusing the run data of an\n" +
+			"earlier execution (n8n 2.50 and later).",
 		Example: "  n8n workflow list --active true\n" +
 			"  n8n workflow get WORKFLOW_ID --output json > workflow.json\n" +
 			"  n8n workflow copy --name \"Invoice sync\" --from-context staging --to-context prod\n" +
 			"  n8n workflow update WORKFLOW_ID --input workflow.json\n" +
 			"  n8n workflow publish WORKFLOW_ID\n" +
+			"  n8n workflow run WORKFLOW_ID --destination NODE --from-execution EXECUTION_ID\n" +
 			"  n8n workflow history WORKFLOW_ID\n" +
 			"  n8n workflow tag set WORKFLOW_ID --tag-id TAG_ID\n" +
 			"  n8n workflow delete WORKFLOW_ID --yes",
@@ -65,6 +68,7 @@ func newWorkflowCommand(opts Options) *cobra.Command {
 		newWorkflowUnarchiveCommand(opts),
 		newWorkflowPublishCommand(opts),
 		newWorkflowUnpublishCommand(opts),
+		newWorkflowRunCommand(opts),
 		newWorkflowTransferCommand(opts),
 		newWorkflowHistoryCommand(opts),
 		newWorkflowDependenciesCommand(opts),
@@ -552,7 +556,7 @@ func runWorkflowUpdate(ctx context.Context, opts Options, id string, f workflowU
 		if n8n.IsConflict(err) && !f.noPublish {
 			if review := workflowReviewBlock(err); review != "" {
 				return fmt.Errorf("%s saved the update to workflow %q as a draft but refused to republish it (409): %s; "+
-					"the published version stays live. Resolve the review in the n8n UI, or re-run with --no-publish to save a draft without this error: %w",
+					"the published version stays live. Settle the review in the n8n UI, or re-run with --no-publish to save a draft without this error: %w",
 					resolution.URL, id, review, err)
 			}
 		}
@@ -849,7 +853,7 @@ func runWorkflowPublish(ctx context.Context, opts Options, id string, f workflow
 	workflow, err := call(ctx, id, request)
 	if err != nil {
 		if n8n.IsConflict(err) {
-			return fmt.Errorf("%s refused to publish workflow %q (409): %s is blocking it: %w", resolution.URL, id, workflowPublishConflictCause(err), err)
+			return fmt.Errorf("%s refused to publish workflow %q (409): %s: %w", resolution.URL, id, workflowPublishConflictCause(err), err)
 		}
 		return workflowAPIError(err, resolution, "publish")
 	}
@@ -1401,12 +1405,21 @@ func validateWorkflowArgument(field, value string) error {
 // status code does not: workflow scopes are per-action, and a 404 can mean the
 // workflow is gone, archived out of view, or in a project the credential cannot
 // see.
-// workflowReviewBlock describes the open workflow review a 409 names, or
-// returns "" when the 409 carries no review (a webhook path conflict).
+// workflowReviewBlock describes the workflow review a 409 names, or returns
+// "" when the 409 carries no review (a webhook path conflict). From n8n 2.50
+// reason review_required means the instance requires an approved review
+// before publishing, and versionId names the unreviewed draft.
 func workflowReviewBlock(err error) string {
 	apiErr, ok := errors.AsType[*n8n.APIError](err)
 	if !ok {
 		return ""
+	}
+	if apiErr.Reason == "review_required" {
+		version := "this version"
+		if apiErr.VersionID != "" {
+			version = "version " + apiErr.VersionID
+		}
+		return "the instance requires an approved workflow review before publishing, and " + version + " has none; request a review of it in the n8n UI and publish once it is approved"
 	}
 	review := "an open workflow review"
 	if apiErr.ReviewRequestID != "" {
@@ -1424,13 +1437,14 @@ func workflowReviewBlock(err error) string {
 	return ""
 }
 
-// workflowPublishConflictCause names what blocked a publication: the review
-// the 409 reports, or both documented causes when it reports none.
+// workflowPublishConflictCause says what blocked a publication, as a full
+// clause: the review the 409 reports, or both documented causes when it
+// reports none.
 func workflowPublishConflictCause(err error) string {
 	if review := workflowReviewBlock(err); review != "" {
 		return review
 	}
-	return "an open workflow review or a webhook path already in use"
+	return "an open workflow review or a webhook path already in use is blocking it"
 }
 
 func workflowAPIError(err error, resolution config.Resolution, action string) error {
@@ -1464,6 +1478,8 @@ func workflowScope(action string) scopeNeed {
 		return allOf("workflow:deactivate")
 	case "transfer":
 		return allOf("workflow:move")
+	case workflowRunAction:
+		return allOf("workflow:execute")
 	case "tag read":
 		return allOf("workflowTags:list")
 	case "tag update":

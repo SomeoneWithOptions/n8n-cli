@@ -130,18 +130,22 @@ func newPromotionProjectChangesCommand(opts Options) *cobra.Command {
 		Long: "Compare a team project with its resolved promotion branch without changing content.\n" +
 			"Start with 'n8n project list' for the project ID. The project's own\n" +
 			"environment (n8n 2.46 and later) or connection (older) for the direction\n" +
-			"takes precedence over the instance one. Prepare the checkout first: 'n8n\n" +
-			"promotion environment connect' on 2.46, 'n8n promotion checkout clone'\n" +
-			"before. Apply requires promotions:apply; promote requires\n" +
+			"takes precedence over the instance one. n8n 2.50 and later prepare the\n" +
+			"checkout on demand; older instances need 'n8n promotion environment\n" +
+			"connect' (2.46 to 2.49) or 'n8n promotion checkout clone' (before 2.46)\n" +
+			"first. Apply requires promotions:apply; promote requires\n" +
 			"promotions:promote (gitConnection:pull and gitConnection:push before\n" +
 			"n8n 2.47).\n\n" +
 			"n8n 2.49 and later list every changed project, folder, workflow, credential,\n" +
 			"data table, variable, and tag, plus unchanged parents for context. Text\n" +
 			"shows each resource's key, type, ID, name, change, whether it can be\n" +
 			"selected (--workflow-id or --folder-id), and for workflows how many\n" +
-			"resources they use. Apply previews also show what blocks the Apply and the\n" +
-			"preview revision; promote previews show an open review that holds the\n" +
-			"changes. Read the content of changed resources with 'n8n promotion project\n" +
+			"resources they use. Apply previews also show what blocks the Apply;\n" +
+			"promote previews show an open review that holds the changes. The\n" +
+			"preview revision (apply from 2.49, both directions from 2.50) goes to\n" +
+			"--expected-preview-revision of 'apply' or 'promote' to act only on what\n" +
+			"was reviewed; n8n 2.50 also names the environment and its provider.\n" +
+			"Read the content of changed resources with 'n8n promotion project\n" +
 			"change-details'. Older instances list changed workflows with their status\n" +
 			"and dependency count, and accept --search, --sort, and --order.\n\n" +
 			"JSON is the full response, including source (environmentId on 2.46,\n" +
@@ -216,6 +220,12 @@ func writePromotionChangesText(opts Options, result *n8n.PromotionChanges) error
 		fmt.Fprintf(tw, "Environment:\t%s\n", result.Source.EnvironmentID)
 	} else {
 		fmt.Fprintf(tw, "Config:\t%s\n", emptyDash(result.Source.ConfigID))
+	}
+	if env := result.Environment; env != nil {
+		fmt.Fprintf(tw, "Environment name:\t%s (%s)\n", emptyDash(env.Name), emptyDash(env.ProviderType))
+		if env.CreateBranchOnPromotion != nil {
+			fmt.Fprintf(tw, "New branch on promote:\t%s\n", yesNo(*env.CreateBranchOnPromotion))
+		}
 	}
 	fmt.Fprintf(tw, "Branch:\t%s\nCommit:\t%s\n", result.Source.BranchName, commit)
 	if !result.ResourceView() {
@@ -334,9 +344,10 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 	}
 	long := "Start with 'n8n promotion project changes PROJECT_ID apply' to review the changes.\n" +
 		"The project's own apply environment (n8n 2.46 and later) or connection\n" +
-		"(older) resolves first, otherwise the instance one. It must be prepared:\n" +
-		"'n8n promotion environment connect' on 2.46, 'n8n promotion checkout\n" +
-		"clone' before. Selected IDs on the branch are imported; selected workflows\n" +
+		"(older) resolves first, otherwise the instance one. n8n 2.50 and later\n" +
+		"prepare it on demand; older instances need 'n8n promotion environment\n" +
+		"connect' (2.46 to 2.49) or 'n8n promotion checkout clone' (before 2.46)\n" +
+		"first. Selected IDs on the branch are imported; selected workflows\n" +
 		"owned by this project whose IDs are absent from the branch are removed.\n" +
 		"On 2.46 a selected workflow also moves within the project to match the\n" +
 		"branch, with the folders that hold it, which take the branch name; one\n" +
@@ -361,8 +372,8 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 	case environment && isContinue:
 		long = "Continue a full environment apply (n8n 2.46 and later) after resolving its\n" +
 			"check items. Start with 'n8n promotion environment apply ENVIRONMENT_ID\n" +
-			"--output json'. The instance-scope apply environment must still be\n" +
-			"connected. Every team project is synchronized: workflows, folders,\n" +
+			"--output json'. Before n8n 2.50 the instance-scope apply environment\n" +
+			"must still be connected. Every team project is synchronized: workflows, folders,\n" +
 			"credentials, tables, variables, and tags can be created, updated, moved,\n" +
 			"renamed, or removed to match. Requires promotions:apply (gitConnection:pull\n" +
 			"before n8n 2.47) and the same permissions as the initial apply.\n\n"
@@ -371,8 +382,10 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 			"environment (n8n 2.46 and later) and import it into the instance,\n" +
 			"overwriting to match. Before 2.46 use 'n8n promotion apply' with a\n" +
 			"connection. Start with 'n8n promotion environment list --direction\n" +
-			"apply' and connect it first with 'n8n promotion environment connect'.\n" +
-			"Personal projects are ignored. An applied run rewrites every team\n" +
+			"apply', then review the whole-instance preview with 'n8n promotion\n" +
+			"environment changes' (n8n 2.50 and later). Before 2.50 connect it first\n" +
+			"with 'n8n promotion environment connect'; later versions prepare it on\n" +
+			"demand. Personal projects are ignored. An applied run rewrites every team\n" +
 			"project from the branch and cannot be undone: workflows, folders,\n" +
 			"credentials, data tables, variables, and tags are created, updated,\n" +
 			"or removed to match, workflows and folders move within their project,\n" +
@@ -387,8 +400,9 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 			"folders (--folder-id; written with the folders above them, even when\n" +
 			"empty) to the project's resolved\n" +
 			"promote environment (n8n 2.46 and later) or connection (older): its own,\n" +
-			"otherwise the instance one. Prepare it first: 'n8n promotion environment\n" +
-			"connect' on 2.46, 'n8n promotion checkout clone' before. Archived\n" +
+			"otherwise the instance one. n8n 2.50 and later prepare it on demand;\n" +
+			"older instances need 'n8n promotion environment connect' (2.46 to 2.49)\n" +
+			"or 'n8n promotion checkout clone' (before 2.46) first. Archived\n" +
 			"workflows remain archived on the branch; workflows gone from the instance\n" +
 			"leave the branch. On 2.46 a workflow that moved into or out of the\n" +
 			"project since the branch was written is refused with 400; move it back\n" +
@@ -400,7 +414,13 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 			"variable:list when workflows use variables.\n" +
 			"Commit message is optional; the server supplies a default. Force pushing\n" +
 			"is not supported. The result can name a review the Git host opened;\n" +
-			"advisory warnings go to stderr.\n"
+			"advisory warnings go to stderr.\n" +
+			"--expected-preview-revision (n8n 2.50 and later) pins the reviewed\n" +
+			"Promote preview: copy revision from 'n8n promotion project changes\n" +
+			"PROJECT_ID promote --output json'. When the project or its branch changed\n" +
+			"since, the server answers preview-changed and pushes nothing. Older\n" +
+			"instances reject it. Exit codes: 0 promoted, 4 preview-changed, 1 other\n" +
+			"error.\n"
 	} else {
 		var idFlags, idField string
 		switch target {
@@ -428,7 +448,12 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 			if !project {
 				long += "It also permits deleting team projects with everything in them.\n"
 			}
-			long += "This covers every such change at continue time, including changes absent\nfrom the reviewed result.\n"
+			if target == promotionTargetConnection {
+				long += "This covers every such change at continue time, including changes absent\nfrom the reviewed result.\n"
+			} else {
+				long += "Without --expected-preview-revision this covers every such change at\n" +
+					"continue time, including changes absent from the reviewed result.\n"
+			}
 		} else {
 			long += "Expected source is optional; supply it to detect changes after review.\n"
 		}
@@ -438,6 +463,14 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 				"preview-changed and writes nothing. Older instances reject it. Apply\n" +
 				"changes JSON from n8n 2.49 carries the revision: --expected-from sends\n" +
 				"it unless --expected-preview-revision is set.\n"
+		}
+		if environment {
+			long += "--expected-preview-revision (n8n 2.50 and later) pins the reviewed\n" +
+				"whole-instance preview from 'n8n promotion environment changes'; when\n" +
+				"this instance changed since, the server answers preview-changed and\n" +
+				"writes nothing. Older instances reject it. --expected-from with that\n" +
+				"changes JSON sends its revision unless --expected-preview-revision is\n" +
+				"set.\n"
 		}
 		if target == promotionTargetConnection {
 			long += "Exit codes: 0 applied, 3 blocked, 4 source-changed, 1 other error. Only\n" +
@@ -483,7 +516,8 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 	}
 	if isPromote {
 		cmd.Flags().StringVar(&f.commit, "commit-message", "", "commit message, 1 to 1000 characters (default: server-generated message)")
-		documentFlags = append(documentFlags, "commit-message")
+		cmd.Flags().StringVar(&f.previewRevision, "expected-preview-revision", "", "revision of the reviewed Promote preview, 64 lowercase hex digits; a changed preview answers preview-changed and pushes nothing (n8n 2.50 and later; default: omitted)")
+		documentFlags = append(documentFlags, "commit-message", "expected-preview-revision")
 	} else {
 		cmd.Flags().StringVar(&f.expectedFrom, "expected-from", "", "changes or blocked-apply JSON file, or - for stdin (default: explicit expected-source flags; stdin requires --yes)")
 		documentFlags = append(documentFlags, "expected-from")
@@ -506,8 +540,12 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 		cmd.Flags().StringVar(&f.source.BranchName, "expected-branch", "", "reviewed branch name (default: omitted; requires the expected ID and commit)")
 		cmd.Flags().StringVar(&f.source.CommitSHA, "expected-commit", "", "reviewed lowercase full 40- or 64-digit hex commit SHA (default: omitted; requires the expected ID and branch)")
 		documentFlags = append(documentFlags, "expected-branch", "expected-commit")
-		if project {
-			cmd.Flags().StringVar(&f.previewRevision, "expected-preview-revision", "", "revision of the reviewed Apply preview, 64 lowercase hex digits; a changed preview answers preview-changed and writes nothing (n8n 2.47 and later; default: omitted)")
+		if project || environment {
+			since := "2.47"
+			if environment {
+				since = "2.50"
+			}
+			cmd.Flags().StringVar(&f.previewRevision, "expected-preview-revision", "", "revision of the reviewed Apply preview, 64 lowercase hex digits; a changed preview answers preview-changed and writes nothing (n8n "+since+" and later; default: omitted)")
 			documentFlags = append(documentFlags, "expected-preview-revision")
 		}
 	}
@@ -560,8 +598,9 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 				if err != nil {
 					return err
 				}
-				// A 2.49 apply preview pins the instance state too.
-				if project && revision != "" && !cmd.Flags().Changed("expected-preview-revision") {
+				// A 2.49 project or 2.50 instance apply preview pins the
+				// instance state too.
+				if (project || environment) && revision != "" && !cmd.Flags().Changed("expected-preview-revision") {
 					previewRevision = revision
 					fmt.Fprintf(opts.Streams.Err, "Using the preview revision %s from --expected-from as the expected preview revision.\n", revision)
 				}
@@ -576,7 +615,7 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 		var request interface{ Validate() error }
 		switch {
 		case isPromote:
-			r := &n8n.PromoteProjectSelectionRequest{WorkflowIDs: f.workflowIDs, FolderIDs: f.folderIDs}
+			r := &n8n.PromoteProjectSelectionRequest{WorkflowIDs: f.workflowIDs, FolderIDs: f.folderIDs, ExpectedPreviewRevision: previewRevision}
 			if cmd.Flags().Changed("commit-message") {
 				r.CommitMessage = &f.commit
 			}
@@ -588,7 +627,7 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 			}
 			request = r
 		case isContinue && environment:
-			r := &n8n.ContinueApplyPromotionEnvironmentRequest{ConfirmDestructiveChanges: destructive}
+			r := &n8n.ContinueApplyPromotionEnvironmentRequest{ExpectedPreviewRevision: previewRevision, ConfirmDestructiveChanges: destructive}
 			if source != nil {
 				r.ExpectedSource = *source
 			}
@@ -600,7 +639,7 @@ func newPromotionSelectionCommand(opts Options, action, target string) *cobra.Co
 			}
 			request = r
 		case environment:
-			request = &n8n.ApplyPromotionEnvironmentRequest{ExpectedSource: source}
+			request = &n8n.ApplyPromotionEnvironmentRequest{ExpectedSource: source, ExpectedPreviewRevision: previewRevision}
 		default:
 			request = &n8n.ApplyProjectSelectionRequest{WorkflowIDs: f.workflowIDs, FolderIDs: f.folderIDs, ExpectedSource: source, ExpectedPreviewRevision: previewRevision}
 		}
@@ -760,7 +799,10 @@ func runPromotionSelection(ctx context.Context, opts Options, id string, f promo
 			}
 			return promotionAPIError(err, resolution, action, subject)
 		}
-		return writePromotionPromoteOutput(opts, resolution, promoted, f.output)
+		if err := writePromotionPromoteOutput(opts, resolution, promoted, f.output); err != nil {
+			return err
+		}
+		return finishPromotionPromote(opts, id, promoted)
 	case *n8n.ApplyProjectSelectionRequest:
 		result, err = client.ApplyProjectSelection(ctx, id, *r, callOpts...)
 	case *n8n.ContinueApplyProjectSelectionRequest:
@@ -863,20 +905,46 @@ func newPromotionProjectChangeDetailsCommand(opts Options) *cobra.Command {
 			"  n8n promotion project change-details PROJECT_ID promote --commit-sha SHA --key KEY",
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runPromotionChangeDetails(cmd, opts, args[0], args[1], f)
+			return runPromotionChangeDetails(cmd, opts, promotionDetailsTarget{target: promotionTargetProject, id: args[0], direction: args[1]}, f)
 		},
 	}
-	f.instance.register(cmd)
-	cmd.Flags().StringVar(&f.from, "from", "", "'promotion project changes' JSON file, or - for stdin: supplies commitSha and, without --key, every changed resource (default: none; --commit-sha and --key required)")
-	cmd.Flags().StringVar(&f.commitSHA, "commit-sha", "", "commitSha of the preview, full lowercase 40- or 64-digit hex (default: from --from; required without it)")
-	cmd.Flags().StringArrayVar(&f.keys, "key", nil, "resource key from the preview; repeat for each, at most 50 (default: every changed resource in --from)")
-	cmd.Flags().StringVar(&f.output, "output", outputText, "output format: text or json (JSON is the full response with before and after content)")
+	f.register(cmd, "promotion project changes")
 	return cmd
 }
 
-func runPromotionChangeDetails(cmd *cobra.Command, opts Options, projectID, direction string, f promotionChangeDetailsFlags) error {
+func (f *promotionChangeDetailsFlags) register(cmd *cobra.Command, changes string) {
+	f.instance.register(cmd)
+	cmd.Flags().StringVar(&f.from, "from", "", "'"+changes+"' JSON file, or - for stdin: supplies commitSha and, without --key, every changed resource (default: none; --commit-sha and --key required)")
+	cmd.Flags().StringVar(&f.commitSHA, "commit-sha", "", "commitSha of the preview, full lowercase 40- or 64-digit hex (default: from --from; required without it)")
+	cmd.Flags().StringArrayVar(&f.keys, "key", nil, "resource key from the preview; repeat for each, at most 50 (default: every changed resource in --from)")
+	cmd.Flags().StringVar(&f.output, "output", outputText, "output format: text or json (JSON is the full response with before and after content)")
+}
+
+// promotionDetailsTarget is what a change-details command reads: a project
+// preview in one direction (n8n 2.49 and later) or the whole-instance Apply
+// preview of an environment (2.50 and later).
+type promotionDetailsTarget struct {
+	target, id, direction string
+}
+
+func (t promotionDetailsTarget) environment() bool { return t.target == promotionTargetEnvironment }
+
+// changesCommand is the command that produces the preview to read.
+func (t promotionDetailsTarget) changesCommand() string {
+	if t.environment() {
+		return fmt.Sprintf("n8n promotion environment changes %s", t.id)
+	}
+	return fmt.Sprintf("n8n promotion project changes %s %s", t.id, t.direction)
+}
+
+func runPromotionChangeDetails(cmd *cobra.Command, opts Options, t promotionDetailsTarget, f promotionChangeDetailsFlags) error {
 	if err := validateOutput(f.output); err != nil {
 		return err
+	}
+	if t.environment() {
+		if err := validatePromotionEnvironmentArg(t.id); err != nil {
+			return err
+		}
 	}
 	var request n8n.PromotionChangeDetailsRequest
 	var preview *n8n.PromotionChanges
@@ -889,7 +957,7 @@ func runPromotionChangeDetails(cmd *cobra.Command, opts Options, projectID, dire
 			return err
 		}
 		if !preview.ResourceView() {
-			return fmt.Errorf("--from holds a preview from an instance before n8n 2.49, which has no resource keys: run 'n8n promotion project changes %s %s --output json' against n8n 2.49 or later", projectID, direction)
+			return fmt.Errorf("--from holds a preview from an instance before n8n 2.49, which has no resource keys: run '%s --output json' against n8n 2.49 or later", t.changesCommand())
 		}
 		request.CommitSHA = preview.CommitSHA
 		request.Keys = f.keys
@@ -908,7 +976,7 @@ func runPromotionChangeDetails(cmd *cobra.Command, opts Options, projectID, dire
 		request.CommitSHA = &f.commitSHA
 		request.Keys = f.keys
 	default:
-		return fmt.Errorf("pass --from changes.json (from 'n8n promotion project changes %s %s --output json'), or --commit-sha with --key", projectID, direction)
+		return fmt.Errorf("pass --from changes.json (from '%s --output json'), or --commit-sha with --key", t.changesCommand())
 	}
 	if err := request.Validate(); err != nil {
 		return err
@@ -917,12 +985,22 @@ func runPromotionChangeDetails(cmd *cobra.Command, opts Options, projectID, dire
 	if err != nil {
 		return err
 	}
-	result, err := client.GetPromotionChangeDetails(cmd.Context(), projectID, direction, request)
+	var result *n8n.PromotionChangeDetails
+	if t.environment() {
+		result, err = client.GetPromotionEnvironmentChangeDetails(cmd.Context(), t.id, request)
+	} else {
+		result, err = client.GetPromotionChangeDetails(cmd.Context(), t.id, t.direction, request)
+	}
 	if err != nil {
-		if n8n.IsNotFound(err) && promotionRouteMissing(err) {
+		switch {
+		case t.environment() && n8n.IsNotFound(err) && promotionRouteMissing(err):
+			return fmt.Errorf("%s answered 404 for the change details of promotion environment %q: either the ID does not exist (check it with 'n8n promotion environment list') or the instance predates n8n 2.50, which added whole-instance change details: %w", resolution.URL, t.id, err)
+		case t.environment():
+			return promotionAPIError(err, resolution, "environment change-details", promotionEnvironmentSubject(t.id))
+		case n8n.IsNotFound(err) && promotionRouteMissing(err):
 			return fmt.Errorf("%s does not serve change details (404): they need n8n 2.49 or later; use 'n8n promotion project changes' on older instances: %w", resolution.URL, err)
 		}
-		return promotionAPIError(err, resolution, "project change-details "+direction, promotionProjectSubject(projectID))
+		return promotionAPIError(err, resolution, "project change-details "+t.direction, promotionProjectSubject(t.id))
 	}
 	var revisions map[string]n8n.PromotionResourceRevision
 	if preview != nil {
@@ -946,7 +1024,11 @@ func runPromotionChangeDetails(cmd *cobra.Command, opts Options, projectID, dire
 		return writeJSON(opts.Streams.Out, result)
 	}
 	tw := tabwriter.NewWriter(opts.Streams.Out, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(tw, "Project:\t%s\nDirection:\t%s\nInstance:\t%s\n", projectID, direction, resolution.URL)
+	if t.environment() {
+		fmt.Fprintf(tw, "Environment:\t%s\nInstance:\t%s\n", t.id, resolution.URL)
+	} else {
+		fmt.Fprintf(tw, "Project:\t%s\nDirection:\t%s\nInstance:\t%s\n", t.id, t.direction, resolution.URL)
+	}
 	fmt.Fprintln(tw, "\nKEY\tTYPE\tNAME\tCHANGE\tDETAIL")
 	for _, detail := range result.Details {
 		var changes []string

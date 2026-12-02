@@ -2,7 +2,9 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,7 +38,7 @@ func TestListAgents(t *testing.T) {
 
 // TestAgentLifecycle creates an unconfigured draft named with
 // [integration.ResourcePrefix] in the caller's personal project, reads it
-// back, and deletes it. It touches only the Agent it created.
+// back, replaces its configuration (n8n 2.50 and later), and deletes it. It touches only the Agent it created.
 func TestAgentLifecycle(t *testing.T) {
 	instance := integration.RequireDestructive(t)
 	client := instance.Client(t)
@@ -66,6 +68,18 @@ func TestAgentLifecycle(t *testing.T) {
 	}
 	if got.ID != created.ID || got.Name != name {
 		t.Errorf("fetched = %+v, want %+v", got, created)
+	}
+	// n8n 2.50 and later replace the configuration, with the hash just read
+	// as the concurrency token. Older instances answer 404 for the route.
+	config := json.RawMessage(fmt.Sprintf(`{"name":%q,"model":"","instructions":"integration test"}`, name))
+	updated, err := client.UpdateAgent(ctx, created.ID, n8n.UpdateAgentRequest{Config: config, BaseConfigHash: got.ConfigHash})
+	switch {
+	case n8n.IsNotFound(err):
+		t.Logf("UpdateAgent unavailable (n8n before 2.50): %v", err)
+	case err != nil:
+		t.Errorf("UpdateAgent: %v", err)
+	case updated.ID != created.ID || !strings.Contains(string(updated.Config), "integration test"):
+		t.Errorf("updated = %+v, want the new config", updated)
 	}
 	if _, err := client.DeleteAgent(ctx, created.ID); err != nil {
 		t.Fatalf("DeleteAgent: %v", err)

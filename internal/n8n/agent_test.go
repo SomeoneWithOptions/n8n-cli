@@ -146,3 +146,48 @@ func TestCreateAgentValidatesBeforeTransport(t *testing.T) {
 		t.Errorf("validation sent %d requests", len(server.requests))
 	}
 }
+
+func TestUpdateAgent(t *testing.T) {
+	detail := strings.Replace(agentDetailJSON, `"activeVersion":`, `"parentFolder":{"id":"f1","name":"Bots","parentFolderId":null,"createdAt":"2026-11-01T00:00:00.000Z","updatedAt":"2026-11-02T00:00:00.000Z"},"activeVersion":`, 1)
+	server := newCommunityPackageServer(t, packageJSONHandler(http.StatusOK, detail))
+	client := server.client(t)
+	hash := "h1"
+	agent, err := client.UpdateAgent(context.Background(), "ag/1", UpdateAgentRequest{Config: json.RawMessage(`{"name":"Support","model":"m"}`), BaseConfigHash: &hash})
+	if err != nil {
+		t.Fatalf("UpdateAgent: %v", err)
+	}
+	req, body := server.last(t)
+	if req.Method != http.MethodPut || req.URL.EscapedPath() != BasePath+"/agents/ag%2F1" || body != `{"config":{"name":"Support","model":"m"},"baseConfigHash":"h1"}` {
+		t.Errorf("request = %s %s body %s", req.Method, req.URL.EscapedPath(), body)
+	}
+	if agent.ParentFolder == nil || agent.ParentFolder.ID != "f1" || agent.ParentFolder.Name != "Bots" || agent.ParentFolder.ParentFolderID != nil {
+		t.Errorf("parentFolder = %+v", agent.ParentFolder)
+	}
+
+	// A nil token sends null: the Agent had no configuration when read.
+	if _, err := client.UpdateAgent(context.Background(), "ag/1", UpdateAgentRequest{Config: json.RawMessage(`{"model":""}`)}); err != nil {
+		t.Fatalf("UpdateAgent null token: %v", err)
+	}
+	if _, body := server.last(t); body != `{"config":{"model":""},"baseConfigHash":null}` {
+		t.Errorf("null token body = %s", body)
+	}
+}
+
+func TestUpdateAgentValidatesBeforeTransport(t *testing.T) {
+	server := newCommunityPackageServer(t, packageJSONHandler(http.StatusOK, agentDetailJSON))
+	client := server.client(t)
+	valid := UpdateAgentRequest{Config: json.RawMessage(`{}`)}
+	for _, id := range []string{"", " x"} {
+		if _, err := client.UpdateAgent(context.Background(), id, valid); err == nil {
+			t.Errorf("UpdateAgent(%q) accepted", id)
+		}
+	}
+	for _, config := range []string{"", "null", "[]", `"x"`} {
+		if _, err := client.UpdateAgent(context.Background(), "ag/1", UpdateAgentRequest{Config: json.RawMessage(config)}); err == nil {
+			t.Errorf("config %q accepted", config)
+		}
+	}
+	if len(server.requests) != 0 {
+		t.Errorf("validation sent %d requests", len(server.requests))
+	}
+}

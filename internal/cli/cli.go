@@ -30,8 +30,9 @@ const (
 	// preflight: the result was printed and nothing was written.
 	ExitPromotionBlocked = 3
 	// ExitPromotionSourceChanged is a promotion apply whose branch moved since
-	// the review, or (n8n 2.47 and later) whose Apply preview changed: the
-	// result was printed and nothing was written.
+	// the review, or (n8n 2.47 and later) whose Apply preview changed, or a
+	// project promote (n8n 2.50 and later) whose Promote preview changed: the
+	// result was printed and nothing was written or pushed.
 	ExitPromotionSourceChanged = 4
 	ExitCanceled               = 130
 )
@@ -285,6 +286,7 @@ func NewRootCommand(opts Options) *cobra.Command {
 		newDataTableCommand(opts),
 		newWorkflowCommand(opts),
 		newAgentCommand(opts),
+		newAIPreferenceCommand(opts),
 		newExecutionCommand(opts),
 		newEvaluationCommand(opts),
 		newInsightCommand(opts),

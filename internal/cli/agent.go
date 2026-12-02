@@ -30,12 +30,13 @@ func newAgentCommand(opts Options) *cobra.Command {
 		Long: "Manage the Agents of an n8n instance (n8n 2.49 and later).\n\n" +
 			"An Agent lives in a project and holds a configuration (name, model,\n" +
 			"instructions), custom tools, and once published, channel integrations.\n" +
-			"Start with 'list' to find the agent ID, then get, create, or delete.\n" +
-			"Instances before n8n 2.49 answer 404. Moving Agents between instances\n" +
+			"Start with 'list' to find the agent ID, then get, create, update (n8n\n" +
+			"2.50 and later), or delete. Instances before n8n 2.49 answer 404. Moving Agents between instances\n" +
 			"belongs to 'n8n package export' and 'n8n package import'.",
 		Example: "  n8n agent list --project-id PROJECT_ID\n" +
 			"  n8n agent get AGENT_ID --output json > agent.json\n" +
 			"  n8n agent create --name Support --project-id PROJECT_ID\n" +
+			"  n8n agent update AGENT_ID --input agent.json\n" +
 			"  n8n agent delete AGENT_ID --yes",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
@@ -44,6 +45,7 @@ func newAgentCommand(opts Options) *cobra.Command {
 		newAgentListCommand(opts),
 		newAgentGetCommand(opts),
 		newAgentCreateCommand(opts),
+		newAgentUpdateCommand(opts),
 		newAgentDeleteCommand(opts),
 	)
 	return cmd
@@ -171,7 +173,8 @@ func newAgentGetCommand(opts Options) *cobra.Command {
 		Long: "Get one Agent by ID, as listed by 'n8n agent list'. Text shows the project,\n" +
 			"publication, configuration hash, custom tool names, and channel\n" +
 			"integrations; JSON is the full Agent, including config and tools. The JSON\n" +
-			"can seed 'n8n agent create --input': read-only fields are dropped there.\n" +
+			"can seed 'n8n agent create --input' or 'n8n agent update --input':\n" +
+			"read-only fields are dropped there.\n" +
 			"Read-only; requires agent:read and n8n 2.49 or later.",
 		Example: "  n8n agent get AGENT_ID\n" +
 			"  n8n agent get AGENT_ID --output json > agent.json",
@@ -292,36 +295,9 @@ func runAgentCreate(cmd *cobra.Command, opts Options, f agentCreateFlags) error 
 // stderr. Any other unknown field is an error: the API rejects it.
 func readAgentCreateDocument(opts Options, path string) (n8n.CreateAgentRequest, error) {
 	var request n8n.CreateAgentRequest
-	reader := opts.Streams.In
-	if path != "-" {
-		file, err := os.Open(path)
-		if err != nil {
-			return request, fmt.Errorf("open agent input %q: %w", path, err)
-		}
-		defer file.Close()
-		reader = file
-	}
-	raw, err := io.ReadAll(io.LimitReader(reader, maxAgentDocument+1))
+	fields, err := readAgentDocumentFields(opts, path)
 	if err != nil {
-		return request, fmt.Errorf("read agent JSON: %w", err)
-	}
-	if len(raw) > maxAgentDocument {
-		return request, fmt.Errorf("agent JSON exceeds %d bytes", maxAgentDocument)
-	}
-	var fields map[string]json.RawMessage
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	if err := decoder.Decode(&fields); err != nil || fields == nil {
-		if err == nil {
-			err = fmt.Errorf("want a JSON object")
-		}
-		return request, fmt.Errorf("decode agent JSON: %w", err)
-	}
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		if err == nil {
-			return request, fmt.Errorf("decode agent JSON: multiple documents are not allowed")
-		}
-		return request, fmt.Errorf("decode agent JSON: %w", err)
+		return request, err
 	}
 	for _, field := range n8n.AgentReadOnlyFields {
 		if _, ok := fields[field]; ok {
@@ -344,6 +320,179 @@ func readAgentCreateDocument(opts Options, path string) (n8n.CreateAgentRequest,
 		return request, fmt.Errorf("decode agent JSON: %w (writable fields: name, projectId, config, tools, availableInMCP)", err)
 	}
 	return request, nil
+}
+
+// readAgentDocumentFields reads one JSON object of at most 1 MiB from a file
+// or stdin and returns its top-level fields.
+func readAgentDocumentFields(opts Options, path string) (map[string]json.RawMessage, error) {
+	reader := opts.Streams.In
+	if path != "-" {
+		file, err := os.Open(path)
+		if err != nil {
+			return nil, fmt.Errorf("open agent input %q: %w", path, err)
+		}
+		defer file.Close()
+		reader = file
+	}
+	raw, err := io.ReadAll(io.LimitReader(reader, maxAgentDocument+1))
+	if err != nil {
+		return nil, fmt.Errorf("read agent JSON: %w", err)
+	}
+	if len(raw) > maxAgentDocument {
+		return nil, fmt.Errorf("agent JSON exceeds %d bytes", maxAgentDocument)
+	}
+	var fields map[string]json.RawMessage
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	if err := decoder.Decode(&fields); err != nil || fields == nil {
+		if err == nil {
+			err = fmt.Errorf("want a JSON object")
+		}
+		return nil, fmt.Errorf("decode agent JSON: %w", err)
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return nil, fmt.Errorf("decode agent JSON: multiple documents are not allowed")
+		}
+		return nil, fmt.Errorf("decode agent JSON: %w", err)
+	}
+	return fields, nil
+}
+
+type agentUpdateFlags struct {
+	agentReadFlags
+	input          string
+	baseConfigHash string
+	yes            bool
+}
+
+func newAgentUpdateCommand(opts Options) *cobra.Command {
+	var f agentUpdateFlags
+	cmd := &cobra.Command{
+		Use:   "update <agent-id>",
+		Short: "Replace the configuration of an Agent",
+		Long: "Replace the configuration (name, model, instructions, ...) of one Agent.\n" +
+			"Start with 'n8n agent get AGENT_ID --output json > agent.json', edit config,\n" +
+			"then pass the file with --input. The document may also be {\"config\": ...,\n" +
+			"\"baseConfigHash\": ...}. Only config is written: name, tools, and the other\n" +
+			"fields the server manages are not changed by this command; they are dropped\n" +
+			"and reported on stderr. Any other field is an error.\n\n" +
+			"The configHash you read is the concurrency token, sent as baseConfigHash:\n" +
+			"if the configuration changed since, the server answers 409 and writes\n" +
+			"nothing. --base-config-hash overrides the token in --input; an empty value\n" +
+			"sends null, for an Agent that had no configuration when you read it.\n" +
+			"--input - requires --yes. Requires agent:update and n8n 2.50 or later.",
+		Example: "  n8n agent get AGENT_ID --output json > agent.json\n" +
+			"  n8n agent update AGENT_ID --input agent.json\n" +
+			"  n8n agent update AGENT_ID --input config.json --base-config-hash HASH --output json",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runAgentUpdate(cmd, opts, args[0], f)
+		},
+	}
+	f.register(cmd, "JSON is the updated Agent")
+	cmd.Flags().StringVar(&f.input, "input", "", "update document JSON file path, or - for stdin, maximum 1 MiB: an 'agent get' result or {config, baseConfigHash} (required; - requires --yes)")
+	cmd.Flags().StringVar(&f.baseConfigHash, "base-config-hash", "", "configHash read from 'n8n agent get'; overrides baseConfigHash or configHash in --input, empty sends null (default: the --input value)")
+	cmd.Flags().BoolVar(&f.yes, "yes", false, "confirm reading the document from stdin (required with --input -)")
+	return cmd
+}
+
+func runAgentUpdate(cmd *cobra.Command, opts Options, id string, f agentUpdateFlags) error {
+	if err := validateOutput(f.output); err != nil {
+		return err
+	}
+	if err := validateAgentArg(id); err != nil {
+		return err
+	}
+	if f.input == "" {
+		return fmt.Errorf("--input is required: save the Agent with 'n8n agent get %s --output json > agent.json', edit config, and pass --input agent.json", id)
+	}
+	if f.input == "-" && !f.yes {
+		return fmt.Errorf("--input - consumes stdin, which cannot also answer a confirmation: pass --yes after reviewing the document")
+	}
+	doc, err := readAgentUpdateDocument(opts, id, f.input)
+	if err != nil {
+		return err
+	}
+	if cmd.Flags().Changed("base-config-hash") {
+		doc.BaseConfigHash = nil
+		if f.baseConfigHash != "" {
+			doc.BaseConfigHash = &f.baseConfigHash
+		}
+	} else if !doc.hasToken {
+		return fmt.Errorf("the update needs the configHash you read as its concurrency token: run 'n8n agent get %s --output json' and keep configHash in --input, or pass --base-config-hash", id)
+	}
+	if err := doc.Validate(); err != nil {
+		return err
+	}
+	client, resolution, err := opts.apiClient(f.instance)
+	if err != nil {
+		return err
+	}
+	agent, err := client.UpdateAgent(cmd.Context(), id, doc.UpdateAgentRequest)
+	if err != nil {
+		return agentAPIError(err, resolution, "update", id)
+	}
+	return writeAgentResult(opts, resolution, "Updated", agent, f.output)
+}
+
+// agentUpdateDocument is an update read from --input. hasToken reports
+// whether it named baseConfigHash or configHash, even as null.
+type agentUpdateDocument struct {
+	n8n.UpdateAgentRequest
+	hasToken bool
+}
+
+// readAgentUpdateDocument drops the fields the server manages, reported on
+// stderr, and maps configHash to baseConfigHash when only it is present, as
+// the server does. A null config is refused: the server ignores it.
+func readAgentUpdateDocument(opts Options, id, path string) (agentUpdateDocument, error) {
+	var doc agentUpdateDocument
+	fields, err := readAgentDocumentFields(opts, path)
+	if err != nil {
+		return doc, err
+	}
+	var dropped []string
+	for _, field := range n8n.AgentUpdateServerFields {
+		if _, ok := fields[field]; ok {
+			delete(fields, field)
+			dropped = append(dropped, field)
+		}
+	}
+	if len(dropped) > 0 {
+		fmt.Fprintf(opts.Streams.Err, "Not sent (the update writes config only; name, tools, and other server-managed fields stay as they are): %s\n", strings.Join(dropped, ", "))
+	}
+	var unknown []string
+	for field := range fields {
+		switch field {
+		case "config", "baseConfigHash", "configHash":
+		default:
+			unknown = append(unknown, field)
+		}
+	}
+	if len(unknown) > 0 {
+		slices.Sort(unknown)
+		return doc, fmt.Errorf("decode agent JSON: unknown field(s) %s (writable fields: config, baseConfigHash or configHash)", strings.Join(unknown, ", "))
+	}
+	config, ok := fields["config"]
+	if !ok {
+		return doc, fmt.Errorf("decode agent JSON: config is required: edit the config of 'n8n agent get %s --output json'", id)
+	}
+	if bytes.Equal(bytes.TrimSpace(config), []byte("null")) {
+		return doc, fmt.Errorf("config is null, so there is nothing to update (the server ignores a null config): set config to the configuration object to write")
+	}
+	doc.Config = config
+	token, ok := fields["baseConfigHash"]
+	if !ok {
+		token, ok = fields["configHash"]
+	}
+	if ok {
+		doc.hasToken = true
+		if err := json.Unmarshal(token, &doc.BaseConfigHash); err != nil {
+			return doc, fmt.Errorf("decode agent JSON: baseConfigHash or configHash must be a string or null: %w", err)
+		}
+	}
+	return doc, nil
 }
 
 type agentDeleteFlags struct {
@@ -403,6 +552,9 @@ func writeAgentResult(opts Options, resolution config.Resolution, heading string
 		project = fmt.Sprintf("%s (%s, %s)", agent.Project.ID, agent.Project.Name, agent.Project.Type)
 	}
 	fmt.Fprintf(tw, "Project:\t%s\n", emptyDash(project))
+	if folder := agent.ParentFolder; folder != nil {
+		fmt.Fprintf(tw, "Folder:\t%s (%s)\n", folder.ID, folder.Name)
+	}
 	fmt.Fprintf(tw, "Instance:\t%s\n", resolution.URL)
 	fmt.Fprintf(tw, "Available in MCP:\t%s\n", yesNo(agent.AvailableInMCP))
 	fmt.Fprintf(tw, "Archived:\t%s\n", yesNo(agent.IsArchived))
@@ -451,6 +603,14 @@ func agentAPIError(err error, resolution config.Resolution, action, subject stri
 	switch {
 	case n8n.IsForbidden(err):
 		return forbiddenScopeError(err, resolution, "agent "+action, allOf(agentScope(action)), "", agentResource)
+	case action == "update" && n8n.IsConflict(err):
+		return fmt.Errorf("%s refused the update of Agent %q (409), so nothing changed: its configuration changed since the hash was read; run 'n8n agent get %s --output json' again, reapply your edit, and retry: %w", resolution.URL, subject, subject, err)
+	case action == "update" && n8n.IsNotFound(err) && promotionRouteMissing(err):
+		// The server answers a bare "Not Found" for an unknown Agent too, so
+		// name both causes.
+		return fmt.Errorf("%s answered 404 for Agent %q: check the ID with 'n8n agent list'; if it is listed, the instance predates 'n8n agent update', which needs n8n 2.50 or later (run %s): %w", resolution.URL, subject, discoverHint(agentResource), err)
+	case action == "update" && n8n.IsStatus(err, http.StatusBadRequest):
+		return fmt.Errorf("%s rejected the Agent update (400), so nothing changed: config must be a full configuration object (name, model, instructions, ...), and the update cannot remove an existing configuration: %w", resolution.URL, err)
 	case n8n.IsNotFound(err) && subject != "" && action != "create" && !promotionRouteMissing(err):
 		return fmt.Errorf("%s has no Agent %q (404): check the ID with 'n8n agent list': %w", resolution.URL, subject, err)
 	case n8n.IsNotFound(err) && action == "create" && !promotionRouteMissing(err):
@@ -465,7 +625,7 @@ func agentAPIError(err error, resolution config.Resolution, action, subject stri
 }
 
 // agentScope is the scope an action needs: agent:list, agent:read,
-// agent:create, or agent:delete.
+// agent:create, agent:update, or agent:delete.
 func agentScope(action string) string { return "agent:" + action }
 
 func validateAgentArg(id string) error {
