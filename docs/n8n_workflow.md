@@ -20,6 +20,9 @@ Publishing is what n8n v1 called activating: a published workflow runs its
 triggers in production. 'archive' is the reversible soft delete and 'delete' is
 permanent; delete, unpublish and transfer ask for confirmation.
 
+'run' starts a manual execution up to one node, reusing the run data of an
+earlier execution (n8n 2.50 and later).
+
 ```
 n8n workflow [flags]
 ```
@@ -32,6 +35,7 @@ n8n workflow [flags]
   n8n workflow copy --name "Invoice sync" --from-context staging --to-context prod
   n8n workflow update WORKFLOW_ID --input workflow.json
   n8n workflow publish WORKFLOW_ID
+  n8n workflow run WORKFLOW_ID --destination NODE --from-execution EXECUTION_ID
   n8n workflow history WORKFLOW_ID
   n8n workflow tag set WORKFLOW_ID --tag-id TAG_ID
   n8n workflow delete WORKFLOW_ID --yes
@@ -56,6 +60,7 @@ n8n workflow [flags]
 * [n8n workflow history](n8n_workflow_history.md)	 - List the saved versions of a workflow
 * [n8n workflow list](n8n_workflow_list.md)	 - List workflows
 * [n8n workflow publish](n8n_workflow_publish.md)	 - Publish a workflow so its triggers run
+* [n8n workflow run](n8n_workflow_run.md)	 - Run a workflow up to a node, reusing earlier run data
 * [n8n workflow tag](n8n_workflow_tag.md)	 - Read and replace the tags of a workflow
 * [n8n workflow transfer](n8n_workflow_transfer.md)	 - Move a workflow to another project
 * [n8n workflow unarchive](n8n_workflow_unarchive.md)	 - Restore an archived workflow

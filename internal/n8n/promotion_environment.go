@@ -412,7 +412,7 @@ func (r PromotionEnvironmentMissingProjects) MarshalJSON() ([]byte, error) {
 }
 
 // GetPromotionEnvironmentMissingProjects reads the package at the branch tip
-// of a connected instance-scope apply environment and returns its team
+// of an instance-scope apply environment and returns its team
 // projects missing on this instance, matched by ID. Create each with the
 // returned ID before applying it. The route exists from n8n 2.47.
 func (c *Client) GetPromotionEnvironmentMissingProjects(ctx context.Context, id string) (*PromotionEnvironmentMissingProjects, error) {
@@ -465,30 +465,44 @@ func (c *Client) RemoveProjectFromPromotionEnvironment(ctx context.Context, id, 
 // ApplyPromotionEnvironmentRequest is the optional body of a full apply
 // through an environment. ExpectedSource pins the reviewed environment, branch
 // and commit; without it the apply checks whatever the branch tip is now.
+// ExpectedPreviewRevision (n8n 2.50 and later) pins the reviewed
+// whole-instance preview ([Client.GetPromotionEnvironmentChanges]): when this
+// instance changed since, the server answers preview-changed and imports
+// nothing. Older instances reject the field, so it is sent only when set.
 type ApplyPromotionEnvironmentRequest struct {
-	ExpectedSource *PromotionExpectedSource `json:"expectedSource,omitempty"`
+	ExpectedSource          *PromotionExpectedSource `json:"expectedSource,omitempty"`
+	ExpectedPreviewRevision string                   `json:"expectedPreviewRevision,omitempty"`
 }
 
 // Validate rejects an incomplete expected source, or one that names configId,
-// before transport.
+// and a malformed preview revision before transport.
 func (r ApplyPromotionEnvironmentRequest) Validate() error {
-	if r.ExpectedSource == nil {
-		return nil
+	if r.ExpectedSource != nil {
+		if err := r.ExpectedSource.ValidateEnvironment(); err != nil {
+			return err
+		}
 	}
-	return r.ExpectedSource.ValidateEnvironment()
+	return ValidatePromotionPreviewRevision(r.ExpectedPreviewRevision)
 }
 
 // ContinueApplyPromotionEnvironmentRequest rechecks a reviewed full apply
 // through an environment. The server keeps no session: the expected source is
-// required.
+// required. ExpectedPreviewRevision works as in
+// [ApplyPromotionEnvironmentRequest]; with it, ConfirmDestructiveChanges
+// covers only what the reviewed preview showed.
 type ContinueApplyPromotionEnvironmentRequest struct {
 	ExpectedSource            PromotionExpectedSource `json:"expectedSource"`
+	ExpectedPreviewRevision   string                  `json:"expectedPreviewRevision,omitempty"`
 	ConfirmDestructiveChanges *bool                   `json:"confirmDestructiveChanges,omitempty"`
 }
 
-// Validate requires a complete reviewed source that names environmentId.
+// Validate requires a complete reviewed source that names environmentId and
+// a well-formed preview revision when one is set.
 func (r ContinueApplyPromotionEnvironmentRequest) Validate() error {
-	return r.ExpectedSource.ValidateEnvironment()
+	if err := r.ExpectedSource.ValidateEnvironment(); err != nil {
+		return err
+	}
+	return ValidatePromotionPreviewRevision(r.ExpectedPreviewRevision)
 }
 
 // PromotePromotionEnvironmentRequest commits every team project and pushes
@@ -508,9 +522,10 @@ func (r PromotePromotionEnvironmentRequest) Validate() error {
 }
 
 // ApplyPromotionEnvironment checks the full package at the branch tip of an
-// instance-scope apply environment and imports it, overwriting to match. The
-// environment must be connected first. Inspect the result status before
-// reading counts. opts accepts [IdempotencyKey].
+// instance-scope apply environment and imports it, overwriting to match.
+// Before n8n 2.50 the environment must be connected first; later versions
+// prepare it on demand. Inspect the result status before reading counts.
+// opts accepts [IdempotencyKey].
 func (c *Client) ApplyPromotionEnvironment(ctx context.Context, id string, request ApplyPromotionEnvironmentRequest, opts ...CallOption) (*ApplyPromotionResult, error) {
 	if err := ValidatePromotionEnvironmentID(id); err != nil {
 		return nil, err
@@ -534,8 +549,9 @@ func (c *Client) ContinueApplyPromotionEnvironment(ctx context.Context, id strin
 }
 
 // PromotePromotionEnvironment exports every team project, commits it and
-// pushes through an instance-scope promote environment. The environment must
-// be connected first. opts accepts [IdempotencyKey].
+// pushes through an instance-scope promote environment. Before n8n 2.50 the
+// environment must be connected first; later versions prepare it on demand.
+// opts accepts [IdempotencyKey].
 func (c *Client) PromotePromotionEnvironment(ctx context.Context, id string, request PromotePromotionEnvironmentRequest, opts ...CallOption) (*PromotePromotionResult, error) {
 	if err := ValidatePromotionEnvironmentID(id); err != nil {
 		return nil, err
@@ -546,6 +562,44 @@ func (c *Client) PromotePromotionEnvironment(ctx context.Context, id string, req
 	var result PromotePromotionResult
 	req := Request{Method: http.MethodPost, Path: PathJoin("promotions", "environments", id, "promote"), Body: request}
 	applyCallOptions(&req, opts)
+	if _, err := c.Do(ctx, req, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// GetPromotionEnvironmentChanges previews what applying the branch tip of an
+// instance-scope apply environment changes on this instance, for every
+// project of the package (n8n 2.50 and later). The result has the shape of a
+// project Apply preview: resources are not selectable because Apply applies
+// the whole package, team projects the package does not hold are listed as
+// deleted, and Check lists what blocks the Apply. Send Revision as
+// expectedPreviewRevision and CommitSHA in expectedSource to apply only what
+// the preview shows. It writes nothing.
+func (c *Client) GetPromotionEnvironmentChanges(ctx context.Context, id string) (*PromotionChanges, error) {
+	if err := ValidatePromotionEnvironmentID(id); err != nil {
+		return nil, err
+	}
+	var result PromotionChanges
+	if _, err := c.Do(ctx, Request{Path: PathJoin("promotions", "environments", id, "changes")}, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// GetPromotionEnvironmentChangeDetails reads the content before and after the
+// change of up to 50 resources of a whole-instance Apply preview (n8n 2.50 and
+// later). The branch side is read at request.CommitSHA, the instance side
+// now. It writes nothing.
+func (c *Client) GetPromotionEnvironmentChangeDetails(ctx context.Context, id string, request PromotionChangeDetailsRequest) (*PromotionChangeDetails, error) {
+	if err := ValidatePromotionEnvironmentID(id); err != nil {
+		return nil, err
+	}
+	if err := request.Validate(); err != nil {
+		return nil, err
+	}
+	var result PromotionChangeDetails
+	req := Request{Method: http.MethodPost, Path: PathJoin("promotions", "environments", id, "changes", "details"), Body: request}
 	if _, err := c.Do(ctx, req, &result); err != nil {
 		return nil, err
 	}

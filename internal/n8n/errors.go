@@ -34,10 +34,13 @@ type APIError struct {
 	Truncated  bool   // body was longer than maxErrorBody
 
 	// Reason is the machine-readable cause some endpoints add, e.g.
-	// review_pending on a 409 from workflow publish.
+	// review_pending on a 409 from workflow publish, or review_required
+	// (n8n 2.50 and later) when the instance requires an approved review
+	// before publishing.
 	Reason string
 	// VersionID names the draft a workflow update saved before its
-	// republication was refused (403).
+	// republication was refused (403), or the unreviewed version a 409 with
+	// reason review_required refused to publish (n8n 2.50 and later).
 	VersionID string
 	// ReviewRequestID names the open workflow review that blocked a
 	// publication (409).

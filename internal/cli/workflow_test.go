@@ -535,6 +535,19 @@ func TestWorkflowUpdateNamesSavedDraftAndReview(t *testing.T) {
 		}
 	})
 
+	t.Run("409 review required names the draft", func(t *testing.T) {
+		f := workflowFixture(t, cliWorkflow)
+		f.route = func(*http.Request, int) (int, string) {
+			return http.StatusConflict, `{"message":"review required","reason":"review_required","versionId":"ver-7"}`
+		}
+		got := f.run("workflow", "update", "wf-1", "--input", writeWorkflowFile(t, cliWorkflow))
+		for _, want := range []string{"409", "as a draft", "requires an approved workflow review", "version ver-7", "request a review", "--no-publish"} {
+			if got.code != ExitError || !strings.Contains(got.stderr, want) {
+				t.Errorf("stderr missing %q:\n%s", want, got.stderr)
+			}
+		}
+	})
+
 	t.Run("409 without review is not called a draft", func(t *testing.T) {
 		f := workflowFixture(t, cliWorkflow)
 		f.route = func(*http.Request, int) (int, string) {
@@ -634,6 +647,27 @@ func TestWorkflowPublishOptionsAndConflict(t *testing.T) {
 		}
 		if strings.Contains(got.stderr, "webhook path") {
 			t.Errorf("stderr guesses a webhook conflict despite the reported review:\n%s", got.stderr)
+		}
+	})
+
+	t.Run("conflict names a required review", func(t *testing.T) {
+		for _, command := range []string{"publish", "activate"} {
+			f := workflowFixture(t, cliWorkflow)
+			f.route = func(*http.Request, int) (int, string) {
+				return http.StatusConflict, `{"message":"review required","reason":"review_required","versionId":"ver-7"}`
+			}
+			got := f.run("workflow", command, "wf-1")
+			if got.code != ExitError {
+				t.Fatalf("%s exit = %d, want an error", command, got.code)
+			}
+			for _, want := range []string{"409", "requires an approved workflow review", "version ver-7 has none", "request a review"} {
+				if !strings.Contains(got.stderr, want) {
+					t.Errorf("%s stderr missing %q:\n%s", command, want, got.stderr)
+				}
+			}
+			if strings.Contains(got.stderr, "webhook path") || strings.Contains(got.stderr, "is blocking it") {
+				t.Errorf("%s stderr guesses another cause:\n%s", command, got.stderr)
+			}
 		}
 	})
 

@@ -583,13 +583,25 @@ type PromotionPromoteWarning struct {
 	LinkURL string `json:"linkUrl,omitempty"`
 }
 
+// Promote outcomes of a project promote (n8n 2.50 and later): only promoted
+// pushed anything. preview-changed answers a promote whose
+// expectedPreviewRevision no longer matches. Older instances and the
+// environment promote send no status; that is a promoted result.
+const (
+	PromotionPromoteStatusPromoted       = "promoted"
+	PromotionPromoteStatusPreviewChanged = PromotionApplyStatusPreviewChanged
+)
+
 // PromotePromotionResult is the promote acknowledgement. Instances older than
 // n8n 2.46 identify the source with ConnectionID and ConfigID; 2.46 and later
 // with EnvironmentID, and may add Review and Warnings. Both shapes decode.
+// From n8n 2.50 a project promote is a union on Status: Counts and Git are
+// set only when it is promoted.
 //
 // JSON encoding re-emits the verbatim response, so --output json never
 // invents the identifier fields the other generation uses.
 type PromotePromotionResult struct {
+	Status        string                    `json:"status,omitempty"`
 	ConnectionID  string                    `json:"connectionId,omitempty"`
 	ConfigID      string                    `json:"configId,omitempty"`
 	EnvironmentID string                    `json:"environmentId,omitempty"`
@@ -619,6 +631,12 @@ func (r PromotePromotionResult) MarshalJSON() ([]byte, error) {
 	}
 	type plain PromotePromotionResult
 	return json.Marshal(plain(r))
+}
+
+// Promoted reports whether the promote pushed: status promoted, or no status
+// at all (instances before n8n 2.50 and the environment promote).
+func (r PromotePromotionResult) Promoted() bool {
+	return r.Status == "" || r.Status == PromotionPromoteStatusPromoted
 }
 
 // SourceID is the connection (before n8n 2.46) or environment (2.46 and
@@ -721,7 +739,8 @@ type PromotionApplyCounts struct {
 // Apply outcomes. The apply response is a union on status: only applied
 // wrote anything. preview-changed (n8n 2.47 and later) answers a project
 // apply whose expectedPreviewRevision no longer matches, and an environment
-// apply whose preview changed during the run. An unknown status is kept as
+// apply whose preview changed during the run or, from n8n 2.50, whose
+// expectedPreviewRevision no longer matches. An unknown status is kept as
 // sent so a newer server never fails the decode.
 const (
 	PromotionApplyStatusApplied        = "applied"

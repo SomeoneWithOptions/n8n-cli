@@ -6,9 +6,10 @@ Continue a reviewed project apply after binding setup
 
 Start with 'n8n promotion project changes PROJECT_ID apply' to review the changes.
 The project's own apply environment (n8n 2.46 and later) or connection
-(older) resolves first, otherwise the instance one. It must be prepared:
-'n8n promotion environment connect' on 2.46, 'n8n promotion checkout
-clone' before. Selected IDs on the branch are imported; selected workflows
+(older) resolves first, otherwise the instance one. n8n 2.50 and later
+prepare it on demand; older instances need 'n8n promotion environment
+connect' (2.46 to 2.49) or 'n8n promotion checkout clone' (before 2.46)
+first. Selected IDs on the branch are imported; selected workflows
 owned by this project whose IDs are absent from the branch are removed.
 On 2.46 a selected workflow also moves within the project to match the
 branch, with the folders that hold it, which take the branch name; one
@@ -33,8 +34,8 @@ and git. The server keeps no session and provides no exactly-once guarantee.
 Resend the same full workflow ID selection used for the initial apply.
 --confirm-destructive-changes permits removal or retyping of data-table
 columns and loss of their values; rows and other columns remain.
-This covers every such change at continue time, including changes absent
-from the reviewed result.
+Without --expected-preview-revision this covers every such change at
+continue time, including changes absent from the reviewed result.
 --expected-preview-revision (n8n 2.47 and later) pins the reviewed Apply
 preview; when this instance changed since, the server answers
 preview-changed and writes nothing. Older instances reject it. Apply

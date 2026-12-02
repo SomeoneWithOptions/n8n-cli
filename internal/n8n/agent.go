@@ -37,9 +37,20 @@ type AgentActiveVersion struct {
 	Integrations []AgentIntegration `json:"integrations"`
 }
 
+// AgentParentFolder is the folder that holds an Agent (n8n 2.50 and later).
+// ParentFolderID is nil when that folder sits at the project root.
+type AgentParentFolder struct {
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	ParentFolderID *string `json:"parentFolderId"`
+	CreatedAt      string  `json:"createdAt"`
+	UpdatedAt      string  `json:"updatedAt"`
+}
+
 // Agent is one Agent as the API returns it. List and delete return the
-// summary fields only; get and create add Project, IsArchived (list too),
-// Config, ConfigHash, Tools, and ActiveVersion.
+// summary fields only; get, create, and update add Project, IsArchived (list
+// too), Config, ConfigHash, Tools, ActiveVersion, and from n8n 2.50
+// ParentFolder (nil at the project root).
 //
 // Config and Tools are free-form documents the server owns, so they stay raw.
 // Raw keeps the response verbatim so --output json never drops a field this
@@ -59,6 +70,7 @@ type Agent struct {
 	ConfigHash      *string             `json:"configHash,omitempty"`
 	Tools           json.RawMessage     `json:"tools,omitempty"`
 	ActiveVersion   *AgentActiveVersion `json:"activeVersion,omitempty"`
+	ParentFolder    *AgentParentFolder  `json:"parentFolder,omitempty"`
 	Raw             json.RawMessage     `json:"-"`
 }
 
@@ -171,7 +183,7 @@ type CreateAgentRequest struct {
 // accept. A create document built from a get response must drop them.
 var AgentReadOnlyFields = []string{
 	"id", "project", "isArchived", "versionId", "activeVersionId", "createdAt",
-	"updatedAt", "configHash", "activeVersion",
+	"updatedAt", "configHash", "activeVersion", "parentFolder",
 }
 
 // Validate rejects a create document the API would reject.
@@ -237,6 +249,52 @@ func (c *Client) CreateAgent(ctx context.Context, request CreateAgentRequest, op
 		return nil, err
 	}
 	return &created, nil
+}
+
+// UpdateAgentRequest replaces the configuration of an Agent (n8n 2.50 and
+// later). BaseConfigHash is the concurrency token: the configHash read from
+// 'agent get'. It is always sent; nil sends null, which means the Agent had no
+// configuration when it was read. A stale token answers 409. The endpoint
+// changes the configuration only: name, tools, and the other fields the
+// server manages are ignored.
+type UpdateAgentRequest struct {
+	Config         json.RawMessage `json:"config"`
+	BaseConfigHash *string         `json:"baseConfigHash"`
+}
+
+// AgentUpdateServerFields are the fields the update endpoint accepts and
+// ignores: everything 'agent get' returns besides config and configHash, plus
+// fields the editor sends. A document built from a get response drops them.
+var AgentUpdateServerFields = []string{
+	"id", "name", "projectId", "project", "availableInMCP", "isArchived",
+	"versionId", "activeVersionId", "createdAt", "updatedAt", "tools",
+	"activeVersion", "parentFolder", "parentFolderId", "isRunnable",
+	"hasPublishHistory", "hasVersionHistory", "skills", "skillHashes",
+	"outdatedSkillIds", "skillVersions", "adopted",
+}
+
+// Validate rejects an update the API would reject or ignore.
+func (r UpdateAgentRequest) Validate() error {
+	var config map[string]json.RawMessage
+	if len(r.Config) == 0 || json.Unmarshal(r.Config, &config) != nil || config == nil {
+		return fmt.Errorf("agent config must be a JSON object such as {\"name\":\"Support\",\"model\":\"anthropic/claude-sonnet-4-5\",\"instructions\":\"...\"}: set config in --input, e.g. edit the output of 'n8n agent get AGENT_ID --output json'")
+	}
+	return nil
+}
+
+// UpdateAgent replaces the configuration of an Agent and returns it as saved.
+func (c *Client) UpdateAgent(ctx context.Context, id string, request UpdateAgentRequest) (*Agent, error) {
+	if err := validateAgentID(id); err != nil {
+		return nil, err
+	}
+	if err := request.Validate(); err != nil {
+		return nil, err
+	}
+	var updated Agent
+	if _, err := c.Do(ctx, Request{Method: http.MethodPut, Path: PathJoin("agents", id), Body: request}, &updated); err != nil {
+		return nil, err
+	}
+	return &updated, nil
 }
 
 func validateAgentID(id string) error {

@@ -225,20 +225,32 @@ type PromotionChangeSource struct {
 	BranchName    string `json:"branchName"`
 }
 
+// PromotionChangeEnvironment describes the environment a preview was read
+// through (n8n 2.50 and later). CreateBranchOnPromotion is promote only: a
+// Promote then pushes to a new branch created from the source branch.
+type PromotionChangeEnvironment struct {
+	Name                    string `json:"name"`
+	ProviderType            string `json:"providerType"`
+	CreateBranchOnPromotion *bool  `json:"createBranchOnPromotion,omitempty"`
+}
+
 // PromotionChanges preserves the reviewed source and the complete server
 // response. The shape changed with n8n 2.49: older instances list changed
 // workflows in Changes; 2.49 lists every changed resource in Resources, with
-// Dependencies, an optional Blocker (promote), and for apply a Check and the
-// preview Revision to send as expectedPreviewRevision.
+// Dependencies, an optional Blocker (promote), and for apply a Check. Revision
+// identifies the preview: send it as expectedPreviewRevision with Apply (n8n
+// 2.47 and later) or Promote (2.50 and later). The whole-instance Apply
+// preview of an environment (2.50 and later) has the same shape.
 type PromotionChanges struct {
-	CommitSHA    *string                `json:"commitSha"`
-	Source       PromotionChangeSource  `json:"source"`
-	Changes      []PromotionChange      `json:"changes,omitempty"`
-	Resources    []PromotionResource    `json:"resources,omitempty"`
-	Dependencies []PromotionDependency  `json:"dependencies,omitempty"`
-	Blocker      *PromotionBlocker      `json:"blocker,omitempty"`
-	Check        *PromotionPreviewCheck `json:"check,omitempty"`
-	Revision     string                 `json:"revision,omitempty"`
+	CommitSHA    *string                     `json:"commitSha"`
+	Source       PromotionChangeSource       `json:"source"`
+	Environment  *PromotionChangeEnvironment `json:"environment,omitempty"`
+	Changes      []PromotionChange           `json:"changes,omitempty"`
+	Resources    []PromotionResource         `json:"resources,omitempty"`
+	Dependencies []PromotionDependency       `json:"dependencies,omitempty"`
+	Blocker      *PromotionBlocker           `json:"blocker,omitempty"`
+	Check        *PromotionPreviewCheck      `json:"check,omitempty"`
+	Revision     string                      `json:"revision,omitempty"`
 	raw          json.RawMessage
 }
 
@@ -376,26 +388,33 @@ func (r ContinueApplyProjectSelectionRequest) Validate() error {
 var promotionPreviewRevision = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // ValidatePromotionPreviewRevision accepts an empty revision (not sent) or the
-// 64 lowercase hex digits n8n 2.47 and later return as an Apply preview
-// revision.
+// 64 lowercase hex digits a change preview returns as its revision (Apply
+// from n8n 2.47, Promote from 2.50).
 func ValidatePromotionPreviewRevision(revision string) error {
 	if revision == "" || promotionPreviewRevision.MatchString(revision) {
 		return nil
 	}
-	return fmt.Errorf("expected preview revision %q must be 64 lowercase hex digits: copy the revision of the reviewed Apply preview", revision)
+	return fmt.Errorf("expected preview revision %q must be 64 lowercase hex digits: copy the revision field of the reviewed 'changes --output json' preview", revision)
 }
 
 // PromoteProjectSelectionRequest pushes selected workflows and folders without
 // force support. The project's own details are always written, so from n8n
 // 2.49 an empty selection promotes only the project; older instances require
 // at least one workflow ID and reject folderIds.
+//
+// ExpectedPreviewRevision (n8n 2.50 and later) pins the reviewed Promote
+// preview: when the project or its branch changed since, the server answers
+// status preview-changed and pushes nothing. Older instances reject the
+// field, so it is sent only when set.
 type PromoteProjectSelectionRequest struct {
-	WorkflowIDs   []string `json:"workflowIds,omitempty"`
-	FolderIDs     []string `json:"folderIds,omitempty"`
-	CommitMessage *string  `json:"commitMessage,omitempty"`
+	WorkflowIDs             []string `json:"workflowIds,omitempty"`
+	FolderIDs               []string `json:"folderIds,omitempty"`
+	CommitMessage           *string  `json:"commitMessage,omitempty"`
+	ExpectedPreviewRevision string   `json:"expectedPreviewRevision,omitempty"`
 }
 
-// Validate rejects invalid selections and empty or overlong commit messages.
+// Validate rejects invalid selections, empty or overlong commit messages, and
+// malformed preview revisions.
 func (r PromoteProjectSelectionRequest) Validate() error {
 	if err := validatePromotionSelection(r.WorkflowIDs, r.FolderIDs); err != nil {
 		return err
@@ -403,7 +422,7 @@ func (r PromoteProjectSelectionRequest) Validate() error {
 	if r.CommitMessage != nil && (strings.TrimSpace(*r.CommitMessage) == "" || utf8.RuneCountInString(*r.CommitMessage) > maxPromotionCommitLength) {
 		return fmt.Errorf("commit message must contain 1 to 1000 characters")
 	}
-	return nil
+	return ValidatePromotionPreviewRevision(r.ExpectedPreviewRevision)
 }
 
 // EmptyPromotionSelection reports a selection without workflows or folders:

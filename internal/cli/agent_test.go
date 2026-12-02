@@ -170,3 +170,112 @@ func TestAgentErrors(t *testing.T) {
 		t.Errorf("400 = %+v", got)
 	}
 }
+
+func TestAgentUpdate(t *testing.T) {
+	f := agentFixture(t, cliAgentDetail)
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+
+	// A get response: server-managed fields are dropped and reported, and
+	// configHash becomes the token.
+	got := f.run("agent", "update", "ag-1", "--input", write("get.json", cliAgentDetail))
+	if got.code != ExitSuccess || !strings.Contains(got.stdout, "Updated:") {
+		t.Fatalf("update = %+v", got)
+	}
+	req := f.lastRequest()
+	if req.Method != http.MethodPut || req.URL.Path != n8n.BasePath+"/agents/ag-1" {
+		t.Errorf("request = %s %s", req.Method, req.URL.Path)
+	}
+	want := `{"config":{"name":"Support","model":"anthropic/claude-sonnet-4-5","instructions":"Help."},"baseConfigHash":"h1"}`
+	if !sameJSON(t, f.lastBody(), want) {
+		t.Errorf("body = %s", f.lastBody())
+	}
+	for _, field := range []string{"id", "name", "project", "tools", "activeVersion"} {
+		if !strings.Contains(got.stderr, field) {
+			t.Errorf("stderr missing dropped %s:\n%s", field, got.stderr)
+		}
+	}
+	if !strings.Contains(got.stderr, "config only") || strings.Contains(got.stdout, "Not sent") {
+		t.Errorf("drop report: stdout %q stderr %q", got.stdout, got.stderr)
+	}
+
+	// baseConfigHash wins over configHash; the flag wins over both.
+	editor := write("editor.json", `{"config":{"model":"m"},"baseConfigHash":"b1","configHash":"c1"}`)
+	if got = f.run("agent", "update", "ag-1", "--input", editor); got.code != ExitSuccess || f.lastBody() != `{"config":{"model":"m"},"baseConfigHash":"b1"}` {
+		t.Errorf("baseConfigHash = %+v body %s", got, f.lastBody())
+	}
+	if got = f.run("agent", "update", "ag-1", "--input", editor, "--base-config-hash", "f1"); got.code != ExitSuccess || f.lastBody() != `{"config":{"model":"m"},"baseConfigHash":"f1"}` {
+		t.Errorf("flag = %+v body %s", got, f.lastBody())
+	}
+	bare := write("bare.json", `{"config":{"model":"m"}}`)
+	if got = f.run("agent", "update", "ag-1", "--input", bare, "--base-config-hash", ""); got.code != ExitSuccess || f.lastBody() != `{"config":{"model":"m"},"baseConfigHash":null}` {
+		t.Errorf("empty flag = %+v body %s", got, f.lastBody())
+	}
+	if got = f.run("agent", "update", "ag-1", "--input", write("null.json", `{"config":{"model":"m"},"configHash":null}`)); got.code != ExitSuccess || f.lastBody() != `{"config":{"model":"m"},"baseConfigHash":null}` {
+		t.Errorf("null configHash = %+v body %s", got, f.lastBody())
+	}
+	f.stdin = `{"config":{"model":"m"},"configHash":"h1"}`
+	if got = f.run("agent", "update", "ag-1", "--input", "-", "--yes"); got.code != ExitSuccess || f.lastBody() != `{"config":{"model":"m"},"baseConfigHash":"h1"}` {
+		t.Errorf("stdin = %+v body %s", got, f.lastBody())
+	}
+
+	before := f.requestCount()
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"agent", "update", "ag-1"}, "--input is required"},
+		{[]string{"agent", "update", "ag-1", "--input", "-"}, "--yes"},
+		{[]string{"agent", "update", "ag-1", "--input", bare}, "n8n agent get ag-1 --output json"},
+		{[]string{"agent", "update", "ag-1", "--input", write("cfgnull.json", `{"config":null,"configHash":null}`)}, "nothing to update"},
+		{[]string{"agent", "update", "ag-1", "--input", write("noconfig.json", `{"configHash":"h1"}`)}, "config is required"},
+		{[]string{"agent", "update", "ag-1", "--input", write("unknown.json", `{"config":{},"configHash":"h1","tags":[]}`)}, "unknown field(s) tags"},
+		{[]string{"agent", "update", "ag-1", "--input", write("array.json", `{"config":[],"configHash":"h1"}`)}, "JSON object"},
+		{[]string{"agent", "update", " ag-1", "--input", editor}, "whitespace"},
+	} {
+		if got := f.run(tc.args...); got.code == ExitSuccess || !strings.Contains(got.stderr, tc.want) || f.requestCount() != before {
+			t.Errorf("%v: want refusal mentioning %q before any request, got %+v", tc.args, tc.want, got)
+		}
+	}
+
+	f.respond(http.StatusConflict, `{"message":"Config changed"}`)
+	if got = f.run("agent", "update", "ag-1", "--input", editor); got.code == ExitSuccess || !strings.Contains(got.stderr, "n8n agent get ag-1 --output json") || !strings.Contains(got.stderr, "409") {
+		t.Errorf("409 = %+v", got)
+	}
+	f.respond(http.StatusNotFound, `{"message":"Not Found"}`)
+	if got = f.run("agent", "update", "ag-1", "--input", editor); got.code == ExitSuccess || !strings.Contains(got.stderr, "n8n 2.50 or later") || !strings.Contains(got.stderr, "n8n agent list") {
+		t.Errorf("404 = %+v", got)
+	}
+	f.respond(http.StatusForbidden, `{"message":"Forbidden"}`)
+	if got = f.run("agent", "update", "ag-1", "--input", editor); got.code == ExitSuccess || !strings.Contains(got.stderr, "agent:update") {
+		t.Errorf("403 = %+v", got)
+	}
+	f.respond(http.StatusBadRequest, `{"message":"Invalid config"}`)
+	if got = f.run("agent", "update", "ag-1", "--input", editor); got.code == ExitSuccess || !strings.Contains(got.stderr, "nothing changed") {
+		t.Errorf("400 = %+v", got)
+	}
+}
+
+func TestAgentParentFolder(t *testing.T) {
+	detail := strings.Replace(cliAgentDetail, `"activeVersion":`, `"parentFolder":{"id":"f1","name":"Bots","parentFolderId":null,"createdAt":"2026-11-01T00:00:00.000Z","updatedAt":"2026-11-02T00:00:00.000Z"},"activeVersion":`, 1)
+	f := agentFixture(t, detail)
+	if got := f.run("agent", "get", "ag-1"); got.code != ExitSuccess || !strings.Contains(got.stdout, "f1 (Bots)") {
+		t.Errorf("get = %+v", got)
+	}
+	// A get response with parentFolder seeds a create: the field is dropped.
+	path := filepath.Join(t.TempDir(), "agent.json")
+	if err := os.WriteFile(path, []byte(detail), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.respond(http.StatusCreated, detail)
+	got := f.run("agent", "create", "--input", path)
+	if got.code != ExitSuccess || strings.Contains(f.lastBody(), "parentFolder") || !strings.Contains(got.stderr, "Dropped read-only field parentFolder.") {
+		t.Errorf("create = %+v body %s", got, f.lastBody())
+	}
+}

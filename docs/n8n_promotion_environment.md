@@ -12,14 +12,17 @@ connection' instead.
 Start with 'list' to find the environment ID, then 'get' to read it,
 'create' to add one on a provider, or 'update' to change its name,
 provider, remote, or settings. 'connect' prepares the local checkout
-and 'disconnect' removes it. Link team projects to a projects-scope
+(optional from n8n 2.50, where other commands prepare it on demand) and
+'disconnect' removes it. Link team projects to a projects-scope
 environment under 'project'. The instance can have one environment for
 each direction.
 
-Sync the whole instance through the connected instance-scope
-environment: 'promote' pushes every team project to a promote
-environment; 'apply' imports an apply environment's branch, and
-'apply-continue' finishes an apply that its check blocked. For selected
+Sync the whole instance through the instance-scope environment:
+'promote' pushes every team project to a promote environment;
+'changes' previews what applying an apply environment's branch changes
+and 'change-details' reads the content of those changes (n8n 2.50 and
+later); 'apply' imports the branch, and 'apply-continue' finishes an
+apply that its check blocked. For selected
 workflows of one project use 'n8n promotion project changes', 'apply',
 and 'promote'.
 
@@ -36,8 +39,8 @@ n8n promotion environment [flags]
   n8n promotion environment list
   n8n promotion environment get ENVIRONMENT_ID
   n8n promotion environment create --input environment.json
-  n8n promotion environment connect ENVIRONMENT_ID
-  n8n promotion environment apply ENVIRONMENT_ID --yes
+  n8n promotion environment changes ENVIRONMENT_ID --output json > changes.json
+  n8n promotion environment apply ENVIRONMENT_ID --expected-from changes.json --yes
   n8n promotion environment promote ENVIRONMENT_ID --commit-message "sync" --yes
   n8n promotion environment project add ENVIRONMENT_ID PROJECT_ID
 ```
@@ -53,6 +56,8 @@ n8n promotion environment [flags]
 * [n8n promotion](n8n_promotion.md)	 - Manage promotion providers, environments, connections, and apply/promote sync
 * [n8n promotion environment apply](n8n_promotion_environment_apply.md)	 - Apply an environment's Git branch into this instance
 * [n8n promotion environment apply-continue](n8n_promotion_environment_apply-continue.md)	 - Continue a reviewed environment apply after binding setup
+* [n8n promotion environment change-details](n8n_promotion_environment_change-details.md)	 - Read the content of changed resources in a whole-instance apply preview
+* [n8n promotion environment changes](n8n_promotion_environment_changes.md)	 - Preview a whole-instance apply (n8n 2.50 and later)
 * [n8n promotion environment connect](n8n_promotion_environment_connect.md)	 - Prepare the local checkout of a promotion environment
 * [n8n promotion environment create](n8n_promotion_environment_create.md)	 - Create a promotion environment
 * [n8n promotion environment delete](n8n_promotion_environment_delete.md)	 - Permanently delete a promotion environment
