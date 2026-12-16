@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Destination modes of a workflow run (n8n 2.50 and later).
+// Destination modes of a workflow run (n8n 2.50.0 to 2.50.12).
 const (
 	// WorkflowRunInclusive runs the destination node too.
 	WorkflowRunInclusive = "inclusive"
@@ -24,7 +24,7 @@ type WorkflowRunDestination struct {
 }
 
 // RunWorkflowRequest starts a manual execution of the latest saved version
-// of a workflow (n8n 2.50 and later). RunData is reused output keyed by node
+// of a workflow (n8n 2.50.0 to 2.50.12). RunData is reused output keyed by node
 // name, the data.resultData.runData of an execution read with includeData;
 // an empty object runs from the trigger. DirtyNodeNames run again even when
 // RunData holds their output. The schema rejects unknown properties.
@@ -73,8 +73,9 @@ type RunWorkflowResult struct {
 }
 
 // RunWorkflow starts a manual execution of the latest saved version of a
-// workflow, reusing request.RunData up to the destination node. opts accepts
-// [IdempotencyKey].
+// workflow, reusing request.RunData up to the destination node. Only n8n
+// 2.50.0 to 2.50.12 serve it: n8n 2.50.13 removed the operation, so other
+// versions answer 404. opts accepts [IdempotencyKey].
 func (c *Client) RunWorkflow(ctx context.Context, id string, request RunWorkflowRequest, opts ...CallOption) (*RunWorkflowResult, error) {
 	if err := validateWorkflowID(id); err != nil {
 		return nil, err

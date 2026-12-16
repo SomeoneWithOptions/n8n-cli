@@ -43,13 +43,12 @@ func newWorkflowCommand(opts Options) *cobra.Command {
 			"triggers in production. 'archive' is the reversible soft delete and 'delete' is\n" +
 			"permanent; delete, unpublish and transfer ask for confirmation.\n\n" +
 			"'run' starts a manual execution up to one node, reusing the run data of an\n" +
-			"earlier execution (n8n 2.50 and later).",
+			"earlier execution (n8n 2.50.0 to 2.50.12 only).",
 		Example: "  n8n workflow list --active true\n" +
 			"  n8n workflow get WORKFLOW_ID --output json > workflow.json\n" +
 			"  n8n workflow copy --name \"Invoice sync\" --from-context staging --to-context prod\n" +
 			"  n8n workflow update WORKFLOW_ID --input workflow.json\n" +
 			"  n8n workflow publish WORKFLOW_ID\n" +
-			"  n8n workflow run WORKFLOW_ID --destination NODE --from-execution EXECUTION_ID\n" +
 			"  n8n workflow history WORKFLOW_ID\n" +
 			"  n8n workflow tag set WORKFLOW_ID --tag-id TAG_ID\n" +
 			"  n8n workflow delete WORKFLOW_ID --yes",

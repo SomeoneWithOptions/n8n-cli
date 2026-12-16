@@ -43,11 +43,13 @@ func newWorkflowRunCommand(opts Options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "run <workflow-id>",
 		Short: "Run a workflow up to a node, reusing earlier run data",
-		Long: "Start a manual execution of the latest saved version of a workflow (n8n 2.50\n" +
-			"and later). n8n reuses the given run data, keyed by node name, and runs the\n" +
-			"other nodes up to --destination: the node runs too, or with --exclusive the\n" +
-			"run stops before it. The command returns once the execution starts; it does\n" +
-			"not wait for it to finish.\n\n" +
+		Long: "Start a manual execution of the latest saved version of a workflow. Only n8n\n" +
+			"2.50.0 to 2.50.12 serve this operation: n8n 2.50.13 removed it from the\n" +
+			"Public API, and other versions answer 404.\n\n" +
+			"n8n reuses the given run data, keyed by node name, and runs the other nodes\n" +
+			"up to --destination: the node runs too, or with --exclusive the run stops\n" +
+			"before it. The command returns once the execution starts; it does not wait\n" +
+			"for it to finish.\n\n" +
 			"--from-execution EXECUTION_ID reuses the run data of an earlier execution of\n" +
 			"the same workflow (read with includeData; redacted data stays redacted).\n" +
 			"--run-data FILE|- takes the run data object directly, such as\n" +
@@ -253,9 +255,9 @@ func workflowRunAPIError(err error, resolution config.Resolution, id, destinatio
 	case n8n.IsConflict(err):
 		return fmt.Errorf("%s could not start workflow %q (409): the run data does not reach %q from a trigger, and the trigger needs an external event to start. Pin data on the trigger, or reuse run data for a trigger before the destination with --from-execution or --run-data: %w", resolution.URL, id, destination, err)
 	case n8n.IsNotFound(err) && workflowRunRouteMissing(err):
-		return fmt.Errorf("%s does not serve workflow runs (404): 'n8n workflow run' needs n8n 2.50 or later; run %s to see what this instance offers: %w", resolution.URL, discoverHint(workflowResource), err)
+		return fmt.Errorf("%s does not serve workflow runs (404): only n8n 2.50.0 to 2.50.12 do, and n8n 2.50.13 removed the operation. Run the workflow from the n8n editor instead, or run %s to see what this instance offers: %w", resolution.URL, discoverHint(workflowResource), err)
 	case n8n.IsNotFound(err):
-		return fmt.Errorf("%s has no workflow %q (404): check the ID with 'n8n workflow list'; instances before n8n 2.50 also answer 404 because they cannot run workflows: %w", resolution.URL, id, err)
+		return fmt.Errorf("%s has no workflow %q, or does not serve workflow runs (404): check the ID with 'n8n workflow list'. If it is listed, run the workflow from the n8n editor instead: only n8n 2.50.0 to 2.50.12 serve 'n8n workflow run', and n8n 2.50.13 removed the operation: %w", resolution.URL, id, err)
 	}
 	return workflowAPIError(err, resolution, workflowRunAction)
 }

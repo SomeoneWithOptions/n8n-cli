@@ -4,11 +4,14 @@ Run a workflow up to a node, reusing earlier run data
 
 ### Synopsis
 
-Start a manual execution of the latest saved version of a workflow (n8n 2.50
-and later). n8n reuses the given run data, keyed by node name, and runs the
-other nodes up to --destination: the node runs too, or with --exclusive the
-run stops before it. The command returns once the execution starts; it does
-not wait for it to finish.
+Start a manual execution of the latest saved version of a workflow. Only n8n
+2.50.0 to 2.50.12 serve this operation: n8n 2.50.13 removed it from the
+Public API, and other versions answer 404.
+
+n8n reuses the given run data, keyed by node name, and runs the other nodes
+up to --destination: the node runs too, or with --exclusive the run stops
+before it. The command returns once the execution starts; it does not wait
+for it to finish.
 
 --from-execution EXECUTION_ID reuses the run data of an earlier execution of
 the same workflow (read with includeData; redacted data stays redacted).
