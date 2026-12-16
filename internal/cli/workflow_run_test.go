@@ -136,8 +136,8 @@ func TestWorkflowRunErrors(t *testing.T) {
 	}{
 		{"bad node", http.StatusBadRequest, `{"message":"Node not found"}`, []string{"400", `"Missing" is a node`, "n8n workflow get wf-1"}},
 		{"trigger", http.StatusConflict, `{"message":"needs trigger"}`, []string{"409", "external event", "Pin data on the trigger", "--from-execution"}},
-		{"old instance", http.StatusNotFound, `{"message":"Cannot POST /api/v1/workflows/wf-1/run"}`, []string{"404", "n8n 2.50 or later"}},
-		{"no workflow", http.StatusNotFound, `{"message":"Not Found"}`, []string{"404", "no workflow \"wf-1\"", "n8n workflow list"}},
+		{"route not served", http.StatusNotFound, `{"message":"Cannot POST /api/v1/workflows/wf-1/run"}`, []string{"404", "2.50.0 to 2.50.12", "2.50.13 removed", "n8n editor", "n8n discover"}},
+		{"no workflow or route", http.StatusNotFound, `{"message":"not found"}`, []string{"404", "no workflow \"wf-1\"", "n8n workflow list", "2.50.0 to 2.50.12", "2.50.13 removed", "n8n editor"}},
 		{"scope", http.StatusForbidden, `{"message":"Forbidden"}`, []string{"403", "workflow:execute"}},
 	}
 	for _, tc := range cases {

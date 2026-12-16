@@ -14,7 +14,8 @@ import (
 // TestRunWorkflow creates a prefixed workflow of a manual trigger and a No
 // Operation node, runs it up to the No Operation node, and deletes the
 // execution and the workflow it created. Nothing in it reaches outside the
-// instance. Instances before n8n 2.50 answer 404 and the test skips.
+// instance. Only n8n 2.50.0 to 2.50.12 serve workflow runs; other versions
+// answer 404 and the test skips.
 func TestRunWorkflow(t *testing.T) {
 	instance := integration.RequireDestructive(t)
 	client := instance.Client(t)
@@ -47,7 +48,7 @@ func TestRunWorkflow(t *testing.T) {
 		DestinationNode: n8n.WorkflowRunDestination{NodeName: "Done", Mode: n8n.WorkflowRunInclusive},
 	})
 	if n8n.IsNotFound(err) {
-		t.Skipf("instance does not serve workflow runs (needs n8n 2.50 or later): %v", err)
+		t.Skipf("instance does not serve workflow runs (only n8n 2.50.0 to 2.50.12 do): %v", err)
 	}
 	if err != nil {
 		t.Fatalf("RunWorkflow: %v", err)

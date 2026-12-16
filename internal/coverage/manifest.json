@@ -1813,7 +1813,7 @@
       "path": "/promotions/providers/{promotionProviderId}/repositories",
       "tag": "Promotions",
       "scope": "promotions:discover",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 31,
       "command": "n8n promotion provider repositories",
       "status": "implemented"
@@ -1824,7 +1824,7 @@
       "path": "/promotions/providers/{promotionProviderId}/repositories/{repositoryId}/branches",
       "tag": "Promotions",
       "scope": "promotions:discover",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 31,
       "command": "n8n promotion provider branches",
       "status": "implemented"
@@ -1890,7 +1890,7 @@
       "path": "/node-type-policies/scopes/{scopeId}/attachments",
       "tag": "NodeTypePolicy",
       "scope": "nodeTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 32,
       "command": "n8n node-policy attachment get",
       "status": "implemented"
@@ -1912,7 +1912,7 @@
       "path": "/credential-type-policies/instance",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy instance get",
       "status": "implemented"
@@ -1923,7 +1923,7 @@
       "path": "/credential-type-policies/instance",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy instance set",
       "status": "implemented"
@@ -1934,7 +1934,7 @@
       "path": "/credential-type-policies/projects/{projectId}",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy project get",
       "status": "implemented"
@@ -1945,7 +1945,7 @@
       "path": "/credential-type-policies/projects/{projectId}",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy project set",
       "status": "implemented"
@@ -1956,7 +1956,7 @@
       "path": "/credential-type-policies/policies",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy document list",
       "status": "implemented"
@@ -1967,7 +1967,7 @@
       "path": "/credential-type-policies/policies",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy document create",
       "status": "implemented"
@@ -1978,7 +1978,7 @@
       "path": "/credential-type-policies/policies/{policyId}",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy document get",
       "status": "implemented"
@@ -1989,7 +1989,7 @@
       "path": "/credential-type-policies/policies/{policyId}",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy document set",
       "status": "implemented"
@@ -2000,7 +2000,7 @@
       "path": "/credential-type-policies/policies/{policyId}",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy document delete",
       "status": "implemented"
@@ -2011,7 +2011,7 @@
       "path": "/credential-type-policies/scopes/{scopeId}/attachments",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy attachment get",
       "status": "implemented"
@@ -2022,7 +2022,7 @@
       "path": "/credential-type-policies/scopes/{scopeId}/attachments",
       "tag": "CredentialTypePolicy",
       "scope": "credentialTypePolicy:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 33,
       "command": "n8n credential-policy attachment set",
       "status": "implemented"
@@ -2033,7 +2033,7 @@
       "path": "/workflows/{workflowId}/dependencies",
       "tag": "Workflow",
       "scope": "workflow:read",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 34,
       "command": "n8n workflow dependencies",
       "status": "implemented"
@@ -2044,7 +2044,7 @@
       "path": "/credentials/{credentialId}/dependencies",
       "tag": "Credential",
       "scope": "credential:read",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 34,
       "command": "n8n credential dependencies",
       "status": "implemented"
@@ -2055,7 +2055,7 @@
       "path": "/data-tables/{dataTableId}/dependencies",
       "tag": "DataTable",
       "scope": "dataTable:read",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 34,
       "command": "n8n data-table dependencies",
       "status": "implemented"
@@ -2066,7 +2066,7 @@
       "path": "/promotions/environments",
       "tag": "Promotions",
       "scope": "promotions:list",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment list",
       "status": "implemented"
@@ -2077,7 +2077,7 @@
       "path": "/promotions/environments",
       "tag": "Promotions",
       "scope": "promotions:create",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment create",
       "status": "implemented"
@@ -2088,7 +2088,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}",
       "tag": "Promotions",
       "scope": "promotions:read",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment get",
       "status": "implemented"
@@ -2099,7 +2099,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}",
       "tag": "Promotions",
       "scope": "promotions:update",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment update",
       "status": "implemented"
@@ -2110,7 +2110,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}",
       "tag": "Promotions",
       "scope": "promotions:delete",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment delete",
       "status": "implemented"
@@ -2121,7 +2121,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/connect",
       "tag": "Promotions",
       "scope": "promotions:connect",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment connect",
       "status": "implemented"
@@ -2132,7 +2132,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/disconnect",
       "tag": "Promotions",
       "scope": "promotions:connect",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment disconnect",
       "status": "implemented"
@@ -2143,7 +2143,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/projects",
       "tag": "Promotions",
       "scope": "promotions:read",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment project list",
       "status": "implemented"
@@ -2154,7 +2154,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/projects/{projectId}",
       "tag": "Promotions",
       "scope": "promotions:manageProjects",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment project add",
       "status": "implemented"
@@ -2165,7 +2165,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/projects/{projectId}",
       "tag": "Promotions",
       "scope": "promotions:manageProjects",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 35,
       "command": "n8n promotion environment project remove",
       "status": "implemented"
@@ -2176,7 +2176,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/apply",
       "tag": "Promotions",
       "scope": "promotions:apply",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 36,
       "command": "n8n promotion environment apply",
       "status": "implemented"
@@ -2187,7 +2187,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/apply/continue",
       "tag": "Promotions",
       "scope": "promotions:apply",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 36,
       "command": "n8n promotion environment apply-continue",
       "status": "implemented"
@@ -2198,7 +2198,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/promote",
       "tag": "Promotions",
       "scope": "promotions:promote",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 36,
       "command": "n8n promotion environment promote",
       "status": "implemented"
@@ -2209,7 +2209,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/missing-projects",
       "tag": "Promotions",
       "scope": "promotions:read",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 37,
       "command": "n8n promotion environment missing-projects",
       "status": "implemented"
@@ -2220,7 +2220,7 @@
       "path": "/settings/rate-limits",
       "tag": "SettingsRateLimits",
       "scope": "securitySettings:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 38,
       "command": "n8n rate-limit get",
       "status": "implemented"
@@ -2231,7 +2231,7 @@
       "path": "/settings/rate-limits",
       "tag": "SettingsRateLimits",
       "scope": "securitySettings:manage",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 38,
       "command": "n8n rate-limit set",
       "status": "implemented"
@@ -2242,7 +2242,7 @@
       "path": "/agents",
       "tag": "Agent",
       "scope": "agent:list",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 39,
       "command": "n8n agent list",
       "status": "implemented"
@@ -2253,7 +2253,7 @@
       "path": "/agents",
       "tag": "Agent",
       "scope": "agent:create",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 39,
       "command": "n8n agent create",
       "status": "implemented"
@@ -2264,7 +2264,7 @@
       "path": "/agents/{agentId}",
       "tag": "Agent",
       "scope": "agent:read",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 39,
       "command": "n8n agent get",
       "status": "implemented"
@@ -2275,7 +2275,7 @@
       "path": "/agents/{agentId}",
       "tag": "Agent",
       "scope": "agent:delete",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 39,
       "command": "n8n agent delete",
       "status": "implemented"
@@ -2286,7 +2286,7 @@
       "path": "/promotions/projects/{projectId}/changes/{direction}/details",
       "tag": "Promotions",
       "scope": "promotions:promote,promotions:apply",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 40,
       "command": "n8n promotion project change-details",
       "status": "implemented"
@@ -2297,7 +2297,7 @@
       "path": "/agents/{agentId}",
       "tag": "Agent",
       "scope": "agent:update",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 41,
       "command": "n8n agent update",
       "status": "implemented"
@@ -2308,7 +2308,7 @@
       "path": "/ai-preferences",
       "tag": "AiPreference",
       "scope": "aiPreference:list",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 42,
       "command": "n8n ai-preference list",
       "status": "implemented"
@@ -2319,7 +2319,7 @@
       "path": "/ai-preferences",
       "tag": "AiPreference",
       "scope": "aiPreference:create",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 42,
       "command": "n8n ai-preference create",
       "status": "implemented"
@@ -2330,7 +2330,7 @@
       "path": "/ai-preferences/{aiPreferenceId}",
       "tag": "AiPreference",
       "scope": "aiPreference:read",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 42,
       "command": "n8n ai-preference get",
       "status": "implemented"
@@ -2341,7 +2341,7 @@
       "path": "/ai-preferences/{aiPreferenceId}",
       "tag": "AiPreference",
       "scope": "aiPreference:update",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 42,
       "command": "n8n ai-preference update",
       "status": "implemented"
@@ -2352,7 +2352,7 @@
       "path": "/ai-preferences/{aiPreferenceId}",
       "tag": "AiPreference",
       "scope": "aiPreference:delete",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 42,
       "command": "n8n ai-preference delete",
       "status": "implemented"
@@ -2363,7 +2363,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/changes",
       "tag": "Promotions",
       "scope": "promotions:apply",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 43,
       "command": "n8n promotion environment changes",
       "status": "implemented"
@@ -2374,7 +2374,7 @@
       "path": "/promotions/environments/{promotionEnvironmentId}/changes/details",
       "tag": "Promotions",
       "scope": "promotions:apply",
-      "availability": "upstream-only",
+      "availability": "both",
       "phase": 43,
       "command": "n8n promotion environment change-details",
       "status": "implemented"
@@ -2385,10 +2385,439 @@
       "path": "/workflows/{workflowId}/run",
       "tag": "Workflow",
       "scope": "workflow:execute",
-      "availability": "upstream-only",
+      "availability": "retired",
       "phase": 44,
       "command": "n8n workflow run",
       "status": "implemented"
+    },
+    {
+      "operationId": "listAgentVersions",
+      "method": "GET",
+      "path": "/agents/{agentId}/versions",
+      "tag": "Agent",
+      "scope": "agent:read",
+      "availability": "upstream-only",
+      "phase": 45,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getAgentVersion",
+      "method": "GET",
+      "path": "/agents/{agentId}/versions/{versionId}",
+      "tag": "Agent",
+      "scope": "agent:read",
+      "availability": "upstream-only",
+      "phase": 45,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "runAgent",
+      "method": "POST",
+      "path": "/agents/{agentId}/run",
+      "tag": "Agent",
+      "scope": "agent:execute",
+      "availability": "upstream-only",
+      "phase": 45,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "stopAgentExecution",
+      "method": "POST",
+      "path": "/agents/{agentId}/executions/{executionId}/stop",
+      "tag": "Agent",
+      "scope": "agent:execute",
+      "availability": "upstream-only",
+      "phase": 45,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "listAgentExecutions",
+      "method": "GET",
+      "path": "/agents/{agentId}/executions",
+      "tag": "Agent",
+      "scope": "agent:read",
+      "availability": "upstream-only",
+      "phase": 45,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "publishAgent",
+      "method": "POST",
+      "path": "/agents/{agentId}/publish",
+      "tag": "Agent",
+      "scope": "agent:publish",
+      "availability": "upstream-only",
+      "phase": 45,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "unpublishAgent",
+      "method": "POST",
+      "path": "/agents/{agentId}/unpublish",
+      "tag": "Agent",
+      "scope": "agent:unpublish",
+      "availability": "upstream-only",
+      "phase": 45,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "archiveAgent",
+      "method": "POST",
+      "path": "/agents/{agentId}/archive",
+      "tag": "Agent",
+      "scope": "agent:delete",
+      "availability": "upstream-only",
+      "phase": 45,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "unarchiveAgent",
+      "method": "POST",
+      "path": "/agents/{agentId}/unarchive",
+      "tag": "Agent",
+      "scope": "agent:delete",
+      "availability": "upstream-only",
+      "phase": 45,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "listExecutionLimitPolicies",
+      "method": "GET",
+      "path": "/execution-limits/policies",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:read",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "createExecutionLimitPolicy",
+      "method": "POST",
+      "path": "/execution-limits/policies",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getExecutionLimitPolicy",
+      "method": "GET",
+      "path": "/execution-limits/policies/{policyId}",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:read",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "updateExecutionLimitPolicy",
+      "method": "PATCH",
+      "path": "/execution-limits/policies/{policyId}",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "deleteExecutionLimitPolicy",
+      "method": "DELETE",
+      "path": "/execution-limits/policies/{policyId}",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "duplicateExecutionLimitPolicy",
+      "method": "POST",
+      "path": "/execution-limits/policies/{policyId}/duplicate",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "listExecutionLimitPolicyProjects",
+      "method": "GET",
+      "path": "/execution-limits/policies/{policyId}/projects",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:read",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "assignExecutionLimitPolicyProjects",
+      "method": "POST",
+      "path": "/execution-limits/policies/{policyId}/projects",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "unassignExecutionLimitPolicyProjects",
+      "method": "DELETE",
+      "path": "/execution-limits/policies/{policyId}/projects",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getInstanceExecutionLimit",
+      "method": "GET",
+      "path": "/execution-limits/instance",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:read",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "putInstanceExecutionLimit",
+      "method": "PUT",
+      "path": "/execution-limits/instance",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getInstanceExecutionUsage",
+      "method": "GET",
+      "path": "/execution-limits/instance/usage",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:read",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "listProjectExecutionUsage",
+      "method": "GET",
+      "path": "/execution-limits/projects/usage",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:read",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getProjectExecutionUsage",
+      "method": "GET",
+      "path": "/execution-limits/projects/{projectId}/usage",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:read",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getProjectExecutionLimit",
+      "method": "GET",
+      "path": "/execution-limits/projects/{projectId}",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:read",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "putProjectExecutionLimit",
+      "method": "PUT",
+      "path": "/execution-limits/projects/{projectId}",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "deleteProjectExecutionLimit",
+      "method": "DELETE",
+      "path": "/execution-limits/projects/{projectId}",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getExecutionLimitScopePolicy",
+      "method": "GET",
+      "path": "/execution-limits/scopes/{scope}",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:read",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "putExecutionLimitScopePolicy",
+      "method": "PUT",
+      "path": "/execution-limits/scopes/{scope}",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 46,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getPromotionSettings",
+      "method": "GET",
+      "path": "/promotions/settings",
+      "tag": "Promotions",
+      "scope": "promotions:manageEnvironments",
+      "availability": "upstream-only",
+      "phase": 47,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "updatePromotionSettings",
+      "method": "PATCH",
+      "path": "/promotions/settings",
+      "tag": "Promotions",
+      "scope": "promotions:manageEnvironments",
+      "availability": "upstream-only",
+      "phase": 47,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getPromoteCheck",
+      "method": "GET",
+      "path": "/promotions/environments/{promotionEnvironmentId}/promote/check",
+      "tag": "Promotions",
+      "scope": "promotions:promote",
+      "availability": "upstream-only",
+      "phase": 47,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getPromotionReviews",
+      "method": "GET",
+      "path": "/promotions/reviews",
+      "tag": "Promotions",
+      "scope": "promotions:readReviews",
+      "availability": "upstream-only",
+      "phase": 47,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getPromotionReview",
+      "method": "GET",
+      "path": "/promotions/reviews/{promotionReviewId}",
+      "tag": "Promotions",
+      "scope": "promotions:readReviews",
+      "availability": "upstream-only",
+      "phase": 47,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "listSkills",
+      "method": "GET",
+      "path": "/skills",
+      "tag": "Skill",
+      "scope": "skill:list",
+      "availability": "upstream-only",
+      "phase": 48,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "createSkill",
+      "method": "POST",
+      "path": "/skills",
+      "tag": "Skill",
+      "scope": "skill:create",
+      "availability": "upstream-only",
+      "phase": 48,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getSkill",
+      "method": "GET",
+      "path": "/skills/{skillId}",
+      "tag": "Skill",
+      "scope": "skill:read",
+      "availability": "upstream-only",
+      "phase": 48,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "updateSkill",
+      "method": "PUT",
+      "path": "/skills/{skillId}",
+      "tag": "Skill",
+      "scope": "skill:update",
+      "availability": "upstream-only",
+      "phase": 48,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "deleteSkill",
+      "method": "DELETE",
+      "path": "/skills/{skillId}",
+      "tag": "Skill",
+      "scope": "skill:delete",
+      "availability": "upstream-only",
+      "phase": 48,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getWorkflowPublicationStatus",
+      "method": "GET",
+      "path": "/workflows/{workflowId}/publication-status",
+      "tag": "Workflow",
+      "scope": "workflow:read",
+      "availability": "upstream-only",
+      "phase": 49,
+      "command": "",
+      "status": "planned"
     }
   ]
 }
