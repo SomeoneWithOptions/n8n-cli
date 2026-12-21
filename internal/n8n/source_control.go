@@ -76,8 +76,8 @@ type SourceControlOwner struct {
 }
 
 // SourceControlledFile is one pending or moved file. Publishing-error details
-// and content-import-policy results stay raw: they are open-ended per-file
-// diagnostics the CLI reports but never interprets.
+// and content-import-policy results stay raw, so JSON output keeps every field
+// a newer server adds; DescribeContentImportPolicy summarises the latter.
 type SourceControlledFile struct {
 	File                   string                   `json:"file"`
 	ID                     string                   `json:"id"`
@@ -97,6 +97,44 @@ type SourceControlledFile struct {
 	PublishingError        *string                  `json:"publishingError,omitempty"`
 	PublishingErrorDetails json.RawMessage          `json:"publishingErrorDetails,omitempty"`
 	ContentImportPolicy    json.RawMessage          `json:"contentImportPolicy,omitempty"`
+}
+
+// ContentImportPolicyCheckError is a content-import policy check that could
+// not run for a file. CorrelationID finds the failure in the server logs.
+type ContentImportPolicyCheckError struct {
+	CheckID       string `json:"checkId"`
+	CorrelationID string `json:"correlationId"`
+}
+
+// ContentImportPolicyResult is the decoded contentImportPolicy of a file: the
+// checks that refused it and the checks that could not run.
+type ContentImportPolicyResult struct {
+	Violations  []ImportIssueViolation          `json:"violations"`
+	CheckErrors []ContentImportPolicyCheckError `json:"checkErrors"`
+}
+
+// DescribeContentImportPolicy renders the file's content-import policy result
+// as one line, in the wording package import uses for violations, or "" when
+// the file has none. A result this client cannot decode points at JSON output
+// rather than being dropped.
+func (f SourceControlledFile) DescribeContentImportPolicy() string {
+	raw := strings.TrimSpace(string(f.ContentImportPolicy))
+	if raw == "" || raw == "null" {
+		return ""
+	}
+	var result ContentImportPolicyResult
+	if err := json.Unmarshal(f.ContentImportPolicy, &result); err != nil {
+		return "unrecognised result, run with --output json to see it"
+	}
+	parts := []string{}
+	if len(result.Violations) > 0 {
+		parts = append(parts, describeViolations(result.Violations))
+	}
+	for _, checkError := range result.CheckErrors {
+		parts = append(parts, fmt.Sprintf("check %s could not run (correlation id %s)",
+			dashIfEmpty(checkError.CheckID), dashIfEmpty(checkError.CorrelationID)))
+	}
+	return strings.Join(parts, "; ")
 }
 
 // SourceControlStatus is the preview response: the pending changes in one

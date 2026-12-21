@@ -300,6 +300,39 @@ func TestSourceControlKeepsContentImportPolicyVerbatim(t *testing.T) {
 	}
 }
 
+func TestDescribeContentImportPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name, policy, want string
+	}{
+		{"absent", ``, ""},
+		{"null", `null`, ""},
+		{"nothing to report", `{"violations":[],"checkErrors":[]}`, ""},
+		{
+			"violations with managedBy",
+			`{"violations":[{"kind":"node-type-deprecated","checkId":"deprecation","message":"node deprecated","managedBy":"n8n"},{"kind":"block","checkId":"allowlist","message":"not allowed","managedBy":"admin","optInAvailable":true},{"kind":"block","checkId":"old","message":"no managedBy"}],"checkErrors":[]}`,
+			"deprecation: node deprecated (n8n policy); allowlist: not allowed (admin policy, opt-in available); old: no managedBy",
+		},
+		{
+			"check errors",
+			`{"violations":[],"checkErrors":[{"checkId":"allowlist","correlationId":"corr-1"},{"checkId":"","correlationId":""}]}`,
+			"check allowlist could not run (correlation id corr-1); check - could not run (correlation id -)",
+		},
+		{
+			"both",
+			`{"violations":[{"kind":"block","checkId":"a","message":"m"}],"checkErrors":[{"checkId":"b","correlationId":"c"}]}`,
+			"a: m; check b could not run (correlation id c)",
+		},
+		{"unrecognised shape", `{"violations":"nope"}`, "unrecognised result, run with --output json to see it"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file := SourceControlledFile{ContentImportPolicy: json.RawMessage(tc.policy)}
+			if got := file.DescribeContentImportPolicy(); got != tc.want {
+				t.Errorf("DescribeContentImportPolicy() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSourceControlAuthAndErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

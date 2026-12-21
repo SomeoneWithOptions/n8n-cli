@@ -117,6 +117,57 @@ func TestSourceControlStatusJSONKeepsPolicyManagedBy(t *testing.T) {
 	}
 }
 
+const cliSourceControlPolicyFiles = `{"file":"workflows/abc.json","id":"abc","name":"Mailer","type":"workflow","status":"modified","location":"remote","conflict":false,"updatedAt":"2026-09-17T00:00:00.000Z",` +
+	`"contentImportPolicy":{"violations":[{"kind":"node-type-deprecated","checkId":"deprecation","message":"node deprecated","managedBy":"n8n"},{"kind":"block","checkId":"allowlist","message":"not allowed","managedBy":"admin","optInAvailable":true}],"checkErrors":[]}},` +
+	`{"file":"workflows/def.json","id":"def","name":"Reporter","type":"workflow","status":"modified","location":"remote","conflict":false,"updatedAt":"2026-09-17T00:00:00.000Z",` +
+	`"contentImportPolicy":{"violations":[],"checkErrors":[{"checkId":"allowlist","correlationId":"corr-1"}]}},` +
+	`{"file":"workflows/ok.json","id":"ok","name":"Clean","type":"workflow","status":"modified","location":"remote","conflict":false,"updatedAt":"2026-09-17T00:00:00.000Z",` +
+	`"contentImportPolicy":{"violations":[],"checkErrors":[]}}`
+
+func TestSourceControlTextListsPolicyIssuesOnStderr(t *testing.T) {
+	wantLines := []string{
+		"Content-import policy issues (2):",
+		"  - workflows/abc.json (abc): deprecation: node deprecated (n8n policy); allowlist: not allowed (admin policy, opt-in available)",
+		"  - workflows/def.json (def): check allowlist could not run (correlation id corr-1)",
+	}
+	for _, tc := range []struct {
+		name string
+		body string
+		args []string
+	}{
+		{"status", `{"data":[` + cliSourceControlPolicyFiles + `]}`, []string{"source-control", "status", "--direction", "pull"}},
+		{"pull", `[` + cliSourceControlPolicyFiles + `]`, []string{"source-control", "pull", "--yes"}},
+		{"push", `{"data":[` + cliSourceControlPolicyFiles + `]}`, []string{"source-control", "push", "--commit-message", "sync", "--file", "abc:workflow", "--yes"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := sourceControlFixture(t, tc.body)
+			got := f.run(tc.args...)
+			if got.code != ExitSuccess {
+				t.Fatalf("exit = %d, stderr: %s", got.code, got.stderr)
+			}
+			for _, want := range wantLines {
+				if !strings.Contains(got.stderr, want) {
+					t.Errorf("stderr missing %q:\n%s", want, got.stderr)
+				}
+			}
+			if strings.Contains(got.stderr, "ok.json") {
+				t.Errorf("stderr = %q, want files without policy issues left out", got.stderr)
+			}
+			if strings.Contains(got.stdout, "policy") || !strings.Contains(got.stdout, "workflows/ok.json") {
+				t.Errorf("stdout = %q, want only the file table", got.stdout)
+			}
+		})
+	}
+}
+
+func TestSourceControlTextWithoutPolicyIssuesStaysQuiet(t *testing.T) {
+	f := sourceControlFixture(t, `{"data":[`+cliSourceControlFile+`]}`)
+	got := f.run("source-control", "status", "--direction", "pull")
+	if got.code != ExitSuccess || strings.Contains(got.stderr, "policy") {
+		t.Errorf("result = %+v, want no policy section", got)
+	}
+}
+
 func TestSourceControlStatusEmptyAdvisesNothingWaiting(t *testing.T) {
 	f := sourceControlFixture(t, `{"data":[]}`)
 	got := f.run("source-control", "status", "--direction", "pull")
