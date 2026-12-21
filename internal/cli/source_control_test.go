@@ -89,6 +89,34 @@ func TestSourceControlStatusTextAndJSON(t *testing.T) {
 	}
 }
 
+func TestSourceControlStatusJSONKeepsPolicyManagedBy(t *testing.T) {
+	file := `{"file":"workflows/abc.json","id":"abc","name":"Example workflow","type":"workflow","status":"modified","location":"remote","conflict":false,"updatedAt":"2026-09-17T00:00:00.000Z",` +
+		`"contentImportPolicy":{"violations":[{"kind":"node-type-deprecated","checkId":"deprecation","message":"node deprecated","managedBy":"n8n"}]}}`
+	f := sourceControlFixture(t, `{"data":[`+file+`]}`)
+
+	got := f.run("source-control", "status", "--direction", "pull", "--output", "json")
+	if got.code != ExitSuccess {
+		t.Fatalf("exit = %d, stderr: %s", got.code, got.stderr)
+	}
+	var status struct {
+		Data []struct {
+			ContentImportPolicy struct {
+				Violations []struct {
+					CheckID   string `json:"checkId"`
+					ManagedBy string `json:"managedBy"`
+				} `json:"violations"`
+			} `json:"contentImportPolicy"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(got.stdout), &status); err != nil {
+		t.Fatalf("stdout is not a status: %v\n%s", err, got.stdout)
+	}
+	if len(status.Data) != 1 || len(status.Data[0].ContentImportPolicy.Violations) != 1 ||
+		status.Data[0].ContentImportPolicy.Violations[0].ManagedBy != "n8n" {
+		t.Errorf("stdout = %s, want the violation with managedBy n8n", got.stdout)
+	}
+}
+
 func TestSourceControlStatusEmptyAdvisesNothingWaiting(t *testing.T) {
 	f := sourceControlFixture(t, `{"data":[]}`)
 	got := f.run("source-control", "status", "--direction", "pull")

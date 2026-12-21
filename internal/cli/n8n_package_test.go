@@ -910,6 +910,7 @@ const cliPackageBlockedNewIssues = `{"message":"import blocked","issues":[
 {"type":"agent-invalid","sourceAgentId":"ag-2","path":"agents/ag-2.json","message":"missing model"},
 {"type":"agent-dependency-unresolved","sourceAgentId":"ag-3","projectId":"p1","dependencyType":"credential","referenceId":"c-9","path":"tools[1]","reason":"missing"},
 {"type":"agent-policy-violation","sourceAgentId":"ag-4","name":"Helper","violations":[{"kind":"block","checkId":"no-shell","message":"shell tool not allowed"}]},
+{"type":"policy-violation","sourceWorkflowId":"wf-2","name":"Mailer","violations":[{"kind":"node-type-deprecated","checkId":"deprecation","message":"node deprecated","managedBy":"n8n"},{"kind":"node-type-unavailable","checkId":"node-allowlist","message":"node not allowed","scope":"project","managedBy":"admin","optInAvailable":true}]},
 {"type":"workflow-folder-conflict","sourceWorkflowId":"wf-1","existingWorkflowId":"wf-9","existingParentFolderId":"f-old","targetFolderId":null,"name":"Flow"},
 {"type":"credential-policy-violation","sourceId":"c-1","targetId":"t-1","name":"Slack","credentialType":"slackApi","usedBy":[],"violations":[{"kind":"deny","checkId":"no-update","message":"updates refused"}]},
 {"type":"future-thing","detail":"kept"}]}`
@@ -917,11 +918,12 @@ const cliPackageBlockedNewIssues = `{"message":"import blocked","issues":[
 func TestPackageImportBlockedListsIssues(t *testing.T) {
 	archive := writePackageArchive(t, cliPackageArchive)
 	wantLines := []string{
-		"Blocking issues (7):",
+		"Blocking issues (8):",
 		`  - agent-conflict (existing): agent "ag-1" in project "p1" matches existing agent(s) ag-x`,
 		`  - agent-invalid: agent "ag-2" at agents/ag-2.json: missing model`,
 		`  - agent-dependency-unresolved: agent "ag-3" in project "p1": credential "c-9" at tools[1] is missing`,
 		`  - agent-policy-violation: agent "Helper" (ag-4) refused: no-shell: shell tool not allowed`,
+		`  - policy-violation: workflow "Mailer" (wf-2) refused: deprecation: node deprecated (n8n policy); node-allowlist: node not allowed (admin policy, opt-in available)`,
 		`  - workflow-folder-conflict: workflow "Flow" (wf-1) matches existing workflow "wf-9" in folder "f-old", but the import targets the project root`,
 		`  - credential-policy-violation: credential "Slack" (c-1, type slackApi, update of target "t-1") refused: no-update: updates refused`,
 		`  - future-thing: detail="kept"`,

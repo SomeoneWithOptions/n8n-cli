@@ -976,6 +976,7 @@ const (
 	ImportIssueAgentInvalid              = "agent-invalid"
 	ImportIssueAgentDependencyUnresolved = "agent-dependency-unresolved"
 	ImportIssueAgentPolicyViolation      = "agent-policy-violation"
+	ImportIssuePolicyViolation           = "policy-violation"
 	ImportIssueWorkflowFolderConflict    = "workflow-folder-conflict"
 	ImportIssueCredentialPolicyViolation = "credential-policy-violation"
 	ImportIssuePolicyCheckFailed         = "policy-check-failed"
@@ -1023,8 +1024,19 @@ type ImportIssueColumn struct {
 	Name string `json:"name"`
 }
 
+// Who sets the policy behind a violation (managedBy, n8n 2.50.17).
+const (
+	// PolicyManagedByN8n is a policy n8n itself sets, such as a hardening rule
+	// or a deprecation.
+	PolicyManagedByN8n = "n8n"
+	// PolicyManagedByAdmin is a policy an admin of the instance or project sets.
+	PolicyManagedByAdmin = "admin"
+)
+
 // ImportIssueViolation is one policy check that refused an agent, workflow, or
-// credential in a *-policy-violation issue.
+// credential in a *-policy-violation issue. ManagedBy is empty on instances
+// older than n8n 2.50.17; newer ones may also omit it, which n8n defines as
+// "admin".
 type ImportIssueViolation struct {
 	Kind           string `json:"kind"`
 	CheckID        string `json:"checkId"`
@@ -1032,6 +1044,7 @@ type ImportIssueViolation struct {
 	Subject        string `json:"subject,omitempty"`
 	SubjectType    string `json:"subjectType,omitempty"`
 	Scope          string `json:"scope,omitempty"`
+	ManagedBy      string `json:"managedBy,omitempty"`
 	MatchedRuleID  string `json:"matchedRuleId,omitempty"`
 	ProjectID      string `json:"projectId,omitempty"`
 	OptInAvailable bool   `json:"optInAvailable,omitempty"`
@@ -1067,10 +1080,12 @@ func (issue ImportBlockingIssue) MarshalJSON() ([]byte, error) {
 }
 
 // Describe renders the issue as one human-readable line starting with its
-// type. Agent issues, workflow-folder-conflict, credential-policy-violation,
-// and policy-check-failed get a sentence; data-table-unresolved adds its
-// column; every other type lists its scalar fields from Raw as key=value
-// pairs, so unknown types and new fields such as reason or kind still read.
+// type. Agent issues, policy-violation, workflow-folder-conflict,
+// credential-policy-violation, and policy-check-failed get a sentence;
+// data-table-unresolved adds its column; every other type lists its scalar
+// fields from Raw as key=value pairs, so unknown types and new fields such as
+// reason or kind still read. Violations note who sets the policy (managedBy)
+// when the server says so.
 func (issue ImportBlockingIssue) Describe() string {
 	typ := emptyImportIssueType(issue.Type)
 	switch issue.Type {
@@ -1089,6 +1104,8 @@ func (issue ImportBlockingIssue) Describe() string {
 			quoteOrDash(issue.ReferenceID), dashIfEmpty(issue.Path), dashIfEmpty(issue.Reason))
 	case ImportIssueAgentPolicyViolation:
 		return fmt.Sprintf("%s: agent %s (%s) refused: %s", typ, quoteOrDash(issue.Name), dashIfEmpty(issue.SourceAgentID), describeViolations(issue.Violations))
+	case ImportIssuePolicyViolation:
+		return fmt.Sprintf("%s: workflow %s (%s) refused: %s", typ, quoteOrDash(issue.Name), dashIfEmpty(issue.SourceWorkflowID), describeViolations(issue.Violations))
 	case ImportIssueWorkflowFolderConflict:
 		return fmt.Sprintf("%s: workflow %s (%s) matches existing workflow %s in %s, but the import targets %s", typ,
 			quoteOrDash(issue.Name), dashIfEmpty(issue.SourceWorkflowID), quoteOrDash(issue.ExistingWorkflowID),
@@ -1118,8 +1135,21 @@ func describeViolations(violations []ImportIssueViolation) string {
 	parts := make([]string, 0, len(violations))
 	for _, violation := range violations {
 		part := dashIfEmpty(violation.CheckID) + ": " + dashIfEmpty(violation.Message)
+		notes := []string{}
+		switch violation.ManagedBy {
+		case "":
+		case PolicyManagedByN8n:
+			notes = append(notes, "n8n policy")
+		case PolicyManagedByAdmin:
+			notes = append(notes, "admin policy")
+		default:
+			notes = append(notes, "managed by "+violation.ManagedBy)
+		}
 		if violation.OptInAvailable {
-			part += " (opt-in available)"
+			notes = append(notes, "opt-in available")
+		}
+		if len(notes) > 0 {
+			part += " (" + strings.Join(notes, ", ") + ")"
 		}
 		parts = append(parts, part)
 	}
