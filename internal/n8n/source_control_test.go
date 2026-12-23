@@ -300,6 +300,53 @@ func TestSourceControlKeepsContentImportPolicyVerbatim(t *testing.T) {
 	}
 }
 
+// transferTo (n8n 2.50.19) distinguishes a team project name, null (the pulling
+// user's personal project), and omitted (no move); JSON output keeps all three.
+func TestSourceControlTransferTo(t *testing.T) {
+	const base = `"file":"workflows/abc.json","id":"abc","name":"Example workflow","type":"workflow","status":"modified","location":"remote","conflict":true,"updatedAt":"2026-09-17T00:00:00.000Z"`
+	for _, tc := range []struct {
+		name, field, describe string
+		want                  Nullable[string]
+	}{
+		{"team project", `"transferTo":"Team B"`, `to project "Team B"`, SetValue("Team B")},
+		{"personal project", `"transferTo":null`, "to the personal project of the user who pulls", SetNull[string]()},
+		{"no move", "", "", Nullable[string]{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := "{" + base + "}"
+			if tc.field != "" {
+				body = "{" + base + "," + tc.field + "}"
+			}
+			server := newCommunityPackageServer(t, packageJSONHandler(http.StatusOK, `[`+body+`]`))
+
+			files, err := server.client(t).PullSourceControl(context.Background(), PullSourceControlRequest{})
+			if err != nil {
+				t.Fatalf("PullSourceControl: %v", err)
+			}
+			if len(files) != 1 {
+				t.Fatalf("files = %d, want 1", len(files))
+			}
+			if diff := cmp.Diff(tc.want, files[0].TransferTo); diff != "" {
+				t.Errorf("transferTo mismatch (-want +got):\n%s", diff)
+			}
+			if got := files[0].DescribeTransfer(); got != tc.describe {
+				t.Errorf("DescribeTransfer() = %q, want %q", got, tc.describe)
+			}
+			encoded, err := json.Marshal(files[0])
+			if err != nil {
+				t.Fatalf("Marshal: %v", err)
+			}
+			if tc.field == "" {
+				if strings.Contains(string(encoded), "transferTo") {
+					t.Errorf("Marshal = %s, want transferTo omitted", encoded)
+				}
+			} else if !strings.Contains(string(encoded), tc.field) {
+				t.Errorf("Marshal = %s, want %s", encoded, tc.field)
+			}
+		})
+	}
+}
+
 func TestDescribeContentImportPolicy(t *testing.T) {
 	for _, tc := range []struct {
 		name, policy, want string

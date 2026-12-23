@@ -160,11 +160,97 @@ func TestSourceControlTextListsPolicyIssuesOnStderr(t *testing.T) {
 	}
 }
 
+const cliSourceControlTransferFiles = `{"file":"workflows/abc.json","id":"abc","name":"Mailer","type":"workflow","status":"modified","location":"remote","conflict":true,"updatedAt":"2026-09-17T00:00:00.000Z","transferTo":"Team B"},` +
+	`{"file":"credential_stubs/def.json","id":"def","name":"SMTP","type":"credential","status":"modified","location":"remote","conflict":true,"updatedAt":"2026-09-17T00:00:00.000Z","transferTo":null},` +
+	`{"file":"workflows/stay.json","id":"stay","name":"Stays","type":"workflow","status":"modified","location":"remote","conflict":true,"updatedAt":"2026-09-17T00:00:00.000Z"}`
+
+func TestSourceControlTextListsTransfersOnStderr(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		args []string
+	}{
+		{"status", `{"data":[` + cliSourceControlTransferFiles + `]}`, []string{"source-control", "status", "--direction", "pull"}},
+		{"pull", `[` + cliSourceControlTransferFiles + `]`, []string{"source-control", "pull", "--yes"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := sourceControlFixture(t, tc.body)
+			got := f.run(tc.args...)
+			if got.code != ExitSuccess {
+				t.Fatalf("exit = %d, stderr: %s", got.code, got.stderr)
+			}
+			for _, want := range []string{
+				"Moves to another project (2):",
+				`  - workflows/abc.json (abc): to project "Team B"`,
+				"  - credential_stubs/def.json (def): to the personal project of the user who pulls",
+			} {
+				if !strings.Contains(got.stderr, want) {
+					t.Errorf("stderr missing %q:\n%s", want, got.stderr)
+				}
+			}
+			if strings.Contains(got.stderr, "stay.json") {
+				t.Errorf("stderr = %q, want files that stay left out", got.stderr)
+			}
+			if strings.Contains(got.stdout, "Team B") || !strings.Contains(got.stdout, "workflows/stay.json") {
+				t.Errorf("stdout = %q, want only the file table", got.stdout)
+			}
+		})
+	}
+}
+
+func TestSourceControlJSONKeepsTransferTo(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		args []string
+	}{
+		{"status", `{"data":[` + cliSourceControlTransferFiles + `]}`, []string{"source-control", "status", "--direction", "pull"}},
+		{"pull", `[` + cliSourceControlTransferFiles + `]`, []string{"source-control", "pull", "--yes"}},
+		{"push", `{"data":[` + cliSourceControlTransferFiles + `]}`, []string{"source-control", "push", "--commit-message", "sync", "--file", "abc:workflow", "--yes"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := sourceControlFixture(t, tc.body)
+			got := f.run(append(tc.args, "--output", "json")...)
+			if got.code != ExitSuccess {
+				t.Fatalf("exit = %d, stderr: %s", got.code, got.stderr)
+			}
+			if !strings.Contains(got.stdout, `"transferTo": "Team B"`) || !strings.Contains(got.stdout, `"transferTo": null`) {
+				t.Errorf("stdout = %s, want the project name and the explicit null", got.stdout)
+			}
+			if n := strings.Count(got.stdout, "transferTo"); n != 2 {
+				t.Errorf("transferTo appears %d times, want 2: omitted when the file stays", n)
+			}
+		})
+	}
+}
+
+func TestSourceControlTransferDenialNamesMoveScopes(t *testing.T) {
+	f := sourceControlFixture(t, "")
+	f.route = func(*http.Request, int) (int, string) {
+		return http.StatusForbidden, `{"message":"Pull requires workflow:move to move a workflow to another project"}`
+	}
+	const hint = "n8n source-control pull --help"
+
+	for _, args := range [][]string{
+		{"source-control", "status", "--direction", "pull"},
+		{"source-control", "pull", "--yes"},
+	} {
+		got := f.run(args...)
+		if got.code != ExitError || !strings.Contains(got.stderr, "Pull requires workflow:move") || !strings.Contains(got.stderr, hint) {
+			t.Errorf("%v result = %+v, want the server's scope and the move-scope hint", args, got)
+		}
+	}
+	got := f.run("source-control", "push", "--commit-message", "sync", "--file", "abc:workflow", "--yes")
+	if got.code != ExitError || strings.Contains(got.stderr, hint) {
+		t.Errorf("push result = %+v, want no move-scope hint", got)
+	}
+}
+
 func TestSourceControlTextWithoutPolicyIssuesStaysQuiet(t *testing.T) {
 	f := sourceControlFixture(t, `{"data":[`+cliSourceControlFile+`]}`)
 	got := f.run("source-control", "status", "--direction", "pull")
-	if got.code != ExitSuccess || strings.Contains(got.stderr, "policy") {
-		t.Errorf("result = %+v, want no policy section", got)
+	if got.code != ExitSuccess || strings.Contains(got.stderr, "policy") || strings.Contains(got.stderr, "Moves to") {
+		t.Errorf("result = %+v, want no policy or transfer section", got)
 	}
 }
 

@@ -14,8 +14,12 @@ the remote would overwrite. A file entry carries its repository file path, its
 object ID and type, its change status, and whether it conflicts. Files the
 content-import policy refuses, and policy checks that could not run, are
 listed on stderr with who set each policy (n8n or an admin); --output json
-keeps the full result. Requires sourceControl:read and a licensed, connected
-Source Control feature.
+keeps the full result. With --direction pull, files the pull would move to
+another project are listed on stderr too (n8n 2.50.19 and later).
+
+Requires sourceControl:read and a licensed, connected Source Control feature.
+From n8n 2.50.19 a pull preview that includes a move to another project also
+needs the move scopes listed in 'n8n source-control pull --help'.
 
 ```
 n8n source-control status [flags]

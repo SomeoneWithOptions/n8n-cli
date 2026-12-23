@@ -78,6 +78,11 @@ type SourceControlOwner struct {
 // SourceControlledFile is one pending or moved file. Publishing-error details
 // and content-import-policy results stay raw, so JSON output keeps every field
 // a newer server adds; DescribeContentImportPolicy summarises the latter.
+//
+// TransferTo (n8n 2.50.19) is set only on pull entries whose project changes:
+// the name of the team project the pull moves the file to, or null when it
+// moves to the personal project of the user who pulls. Omitted means no move,
+// so null and omitted are kept apart.
 type SourceControlledFile struct {
 	File                   string                   `json:"file"`
 	ID                     string                   `json:"id"`
@@ -94,6 +99,7 @@ type SourceControlledFile struct {
 	FolderPath             []string                 `json:"folderPath,omitempty"`
 	RemoteFolderPath       []string                 `json:"remoteFolderPath,omitempty"`
 	Owner                  *SourceControlOwner      `json:"owner,omitempty"`
+	TransferTo             Nullable[string]         `json:"transferTo,omitzero"`
 	PublishingError        *string                  `json:"publishingError,omitempty"`
 	PublishingErrorDetails json.RawMessage          `json:"publishingErrorDetails,omitempty"`
 	ContentImportPolicy    json.RawMessage          `json:"contentImportPolicy,omitempty"`
@@ -135,6 +141,21 @@ func (f SourceControlledFile) DescribeContentImportPolicy() string {
 			dashIfEmpty(checkError.CheckID), dashIfEmpty(checkError.CorrelationID)))
 	}
 	return strings.Join(parts, "; ")
+}
+
+// DescribeTransfer names the project a pull moves the file to, or "" when the
+// file stays in its project. Owner is not used as the source: n8n reports the
+// current owner for data tables but the incoming one for workflows and
+// credentials.
+func (f SourceControlledFile) DescribeTransfer() string {
+	switch {
+	case !f.TransferTo.Set:
+		return ""
+	case f.TransferTo.Null:
+		return "to the personal project of the user who pulls"
+	default:
+		return fmt.Sprintf("to project %q", f.TransferTo.Value)
+	}
 }
 
 // SourceControlStatus is the preview response: the pending changes in one
