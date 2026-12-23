@@ -894,6 +894,21 @@ func TestImportBlockingIssueDescribe(t *testing.T) {
 			[]string{"agent-policy-violation", `agent "Helper" (ag-4)`, "no-shell: shell tool not allowed (opt-in available)", "; model: model not allowed"},
 		},
 		{
+			"agent-policy-violation managedBy (n8n 2.50.17)",
+			`{"type":"agent-policy-violation","sourceAgentId":"ag-5","name":"Helper","violations":[{"kind":"node-type-deprecated","checkId":"deprecation","message":"node deprecated","managedBy":"n8n"},{"kind":"block","checkId":"no-shell","message":"shell tool not allowed","managedBy":"admin","optInAvailable":true},{"kind":"block","checkId":"future","message":"x","managedBy":"vendor"}]}`,
+			[]string{"deprecation: node deprecated (n8n policy)", "no-shell: shell tool not allowed (admin policy, opt-in available)", "future: x (managed by vendor)"},
+		},
+		{
+			"policy-violation",
+			`{"type":"policy-violation","sourceWorkflowId":"wf-3","name":"Flow","violations":[{"kind":"node-type-unavailable","checkId":"node-allowlist","message":"node not allowed","subject":"n8n-nodes-base.executeCommand","subjectType":"nodeType","scope":"instance","managedBy":"n8n"}]}`,
+			[]string{`policy-violation: workflow "Flow" (wf-3) refused: node-allowlist: node not allowed (n8n policy)`},
+		},
+		{
+			"policy-violation without managedBy",
+			`{"type":"policy-violation","sourceWorkflowId":"wf-4","name":"Flow","violations":[{"kind":"block","checkId":"c","message":"m"}]}`,
+			[]string{`policy-violation: workflow "Flow" (wf-4) refused: c: m`},
+		},
+		{
 			"workflow-folder-conflict null target",
 			`{"type":"workflow-folder-conflict","sourceWorkflowId":"wf-1","existingWorkflowId":"wf-9","existingParentFolderId":"f-old","targetFolderId":null,"name":"Flow"}`,
 			[]string{"workflow-folder-conflict", `workflow "Flow" (wf-1)`, `"wf-9"`, `in folder "f-old"`, "targets the project root"},

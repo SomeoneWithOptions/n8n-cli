@@ -11,8 +11,11 @@ bring in, including files marked with a conflict.
 
 Run this before 'push' to select file entries and before 'pull' to see what
 the remote would overwrite. A file entry carries its repository file path, its
-object ID and type, its change status, and whether it conflicts. Requires
-sourceControl:read and a licensed, connected Source Control feature.
+object ID and type, its change status, and whether it conflicts. Files the
+content-import policy refuses, and policy checks that could not run, are
+listed on stderr with who set each policy (n8n or an admin); --output json
+keeps the full result. Requires sourceControl:read and a licensed, connected
+Source Control feature.
 
 ```
 n8n source-control status [flags]

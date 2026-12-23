@@ -66,8 +66,11 @@ func newSourceControlStatusCommand(opts Options) *cobra.Command {
 			"bring in, including files marked with a conflict.\n\n" +
 			"Run this before 'push' to select file entries and before 'pull' to see what\n" +
 			"the remote would overwrite. A file entry carries its repository file path, its\n" +
-			"object ID and type, its change status, and whether it conflicts. Requires\n" +
-			"sourceControl:read and a licensed, connected Source Control feature.",
+			"object ID and type, its change status, and whether it conflicts. Files the\n" +
+			"content-import policy refuses, and policy checks that could not run, are\n" +
+			"listed on stderr with who set each policy (n8n or an admin); --output json\n" +
+			"keeps the full result. Requires sourceControl:read and a licensed, connected\n" +
+			"Source Control feature.",
 		Example: "  n8n source-control status --direction push\n" +
 			"  n8n source-control status --direction pull\n" +
 			"  n8n source-control status --direction push --output json",
@@ -387,7 +390,26 @@ func writeSourceControlFiles(opts Options, resolution config.Resolution, heading
 	if conflicts > 0 {
 		fmt.Fprintf(opts.Streams.Err, "%d of %d files conflict. Resolve them, or retry the mutation with --force to proceed anyway.\n", conflicts, len(files))
 	}
+	writeSourceControlPolicyIssues(opts, files)
 	return nil
+}
+
+// writeSourceControlPolicyIssues lists, on stderr, the files whose
+// content-import policy result has violations or checks that could not run.
+func writeSourceControlPolicyIssues(opts Options, files []n8n.SourceControlledFile) {
+	lines := []string{}
+	for _, file := range files {
+		if description := file.DescribeContentImportPolicy(); description != "" {
+			lines = append(lines, fmt.Sprintf("  - %s (%s): %s", emptyDash(file.File), emptyDash(file.ID), description))
+		}
+	}
+	if len(lines) == 0 {
+		return
+	}
+	fmt.Fprintf(opts.Streams.Err, "Content-import policy issues (%d):\n", len(lines))
+	for _, line := range lines {
+		fmt.Fprintln(opts.Streams.Err, line)
+	}
 }
 
 func sourceControlFileCount(n int) string {

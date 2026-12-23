@@ -280,6 +280,59 @@ func TestSourceControlDecoding(t *testing.T) {
 	}
 }
 
+// contentImportPolicy is kept verbatim, so fields n8n adds to it, such as
+// violations[].managedBy (n8n 2.50.17), reach JSON output without a client change.
+func TestSourceControlKeepsContentImportPolicyVerbatim(t *testing.T) {
+	const policy = `{"violations":[{"kind":"node-type-deprecated","checkId":"deprecation","message":"node deprecated","scope":"instance","managedBy":"n8n"},{"kind":"block","checkId":"allowlist","message":"not allowed","managedBy":"admin","optInAvailable":true}]}`
+	file := `{"file":"workflows/abc.json","id":"abc","name":"Example workflow","type":"workflow","status":"modified","location":"local","conflict":false,"updatedAt":"2026-09-17T00:00:00.000Z","contentImportPolicy":` + policy + `}`
+	server := newCommunityPackageServer(t, packageJSONHandler(http.StatusOK, `{"data":[`+file+`]}`))
+
+	status, err := server.client(t).GetSourceControlStatus(context.Background(), SourceControlDirectionPull)
+	if err != nil {
+		t.Fatalf("GetSourceControlStatus: %v", err)
+	}
+	if got := string(status.Data[0].ContentImportPolicy); got != policy {
+		t.Errorf("contentImportPolicy = %s, want %s", got, policy)
+	}
+	encoded, err := json.Marshal(status.Data[0])
+	if err != nil || !strings.Contains(string(encoded), `"contentImportPolicy":`+policy) {
+		t.Errorf("Marshal = %s (error %v), want the verbatim policy", encoded, err)
+	}
+}
+
+func TestDescribeContentImportPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name, policy, want string
+	}{
+		{"absent", ``, ""},
+		{"null", `null`, ""},
+		{"nothing to report", `{"violations":[],"checkErrors":[]}`, ""},
+		{
+			"violations with managedBy",
+			`{"violations":[{"kind":"node-type-deprecated","checkId":"deprecation","message":"node deprecated","managedBy":"n8n"},{"kind":"block","checkId":"allowlist","message":"not allowed","managedBy":"admin","optInAvailable":true},{"kind":"block","checkId":"old","message":"no managedBy"}],"checkErrors":[]}`,
+			"deprecation: node deprecated (n8n policy); allowlist: not allowed (admin policy, opt-in available); old: no managedBy",
+		},
+		{
+			"check errors",
+			`{"violations":[],"checkErrors":[{"checkId":"allowlist","correlationId":"corr-1"},{"checkId":"","correlationId":""}]}`,
+			"check allowlist could not run (correlation id corr-1); check - could not run (correlation id -)",
+		},
+		{
+			"both",
+			`{"violations":[{"kind":"block","checkId":"a","message":"m"}],"checkErrors":[{"checkId":"b","correlationId":"c"}]}`,
+			"a: m; check b could not run (correlation id c)",
+		},
+		{"unrecognised shape", `{"violations":"nope"}`, "unrecognised result, run with --output json to see it"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file := SourceControlledFile{ContentImportPolicy: json.RawMessage(tc.policy)}
+			if got := file.DescribeContentImportPolicy(); got != tc.want {
+				t.Errorf("DescribeContentImportPolicy() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSourceControlAuthAndErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
