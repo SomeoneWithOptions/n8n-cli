@@ -15,6 +15,11 @@ is rejected with 409 and nothing changes.
 local published state, all publishes every imported workflow, and published
 publishes only workflows that were published locally before the import.
 
+A pull can move workflows, credentials, and data tables to another project;
+those files are listed on stderr. From n8n 2.50.19 each move also needs
+workflow:move and workflow:create, credential:move and credential:create, or
+dataTable:update, dataTable:create, and dataTableRow:read.
+
 This mutates the local instance. Interactive runs ask for confirmation and
 non-interactive runs require --yes. Requires sourceControl:pull and a licensed,
 connected Source Control feature.

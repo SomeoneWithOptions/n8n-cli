@@ -69,8 +69,11 @@ func newSourceControlStatusCommand(opts Options) *cobra.Command {
 			"object ID and type, its change status, and whether it conflicts. Files the\n" +
 			"content-import policy refuses, and policy checks that could not run, are\n" +
 			"listed on stderr with who set each policy (n8n or an admin); --output json\n" +
-			"keeps the full result. Requires sourceControl:read and a licensed, connected\n" +
-			"Source Control feature.",
+			"keeps the full result. With --direction pull, files the pull would move to\n" +
+			"another project are listed on stderr too (n8n 2.50.19 and later).\n\n" +
+			"Requires sourceControl:read and a licensed, connected Source Control feature.\n" +
+			"From n8n 2.50.19 a pull preview that includes a move to another project also\n" +
+			"needs the move scopes listed in 'n8n source-control pull --help'.",
 		Example: "  n8n source-control status --direction push\n" +
 			"  n8n source-control status --direction pull\n" +
 			"  n8n source-control status --direction push --output json",
@@ -209,6 +212,10 @@ func newSourceControlPullCommand(opts Options) *cobra.Command {
 			"--auto-publish controls imported workflows: none keeps every workflow in its\n" +
 			"local published state, all publishes every imported workflow, and published\n" +
 			"publishes only workflows that were published locally before the import.\n\n" +
+			"A pull can move workflows, credentials, and data tables to another project;\n" +
+			"those files are listed on stderr. From n8n 2.50.19 each move also needs\n" +
+			"workflow:move and workflow:create, credential:move and credential:create, or\n" +
+			"dataTable:update, dataTable:create, and dataTableRow:read.\n\n" +
 			"This mutates the local instance. Interactive runs ask for confirmation and\n" +
 			"non-interactive runs require --yes. Requires sourceControl:pull and a licensed,\n" +
 			"connected Source Control feature.",
@@ -390,23 +397,36 @@ func writeSourceControlFiles(opts Options, resolution config.Resolution, heading
 	if conflicts > 0 {
 		fmt.Fprintf(opts.Streams.Err, "%d of %d files conflict. Resolve them, or retry the mutation with --force to proceed anyway.\n", conflicts, len(files))
 	}
+	writeSourceControlTransfers(opts, files)
 	writeSourceControlPolicyIssues(opts, files)
 	return nil
+}
+
+// writeSourceControlTransfers lists, on stderr, the files a pull moves to
+// another project.
+func writeSourceControlTransfers(opts Options, files []n8n.SourceControlledFile) {
+	writeSourceControlNotes(opts, "Moves to another project", files, n8n.SourceControlledFile.DescribeTransfer)
 }
 
 // writeSourceControlPolicyIssues lists, on stderr, the files whose
 // content-import policy result has violations or checks that could not run.
 func writeSourceControlPolicyIssues(opts Options, files []n8n.SourceControlledFile) {
+	writeSourceControlNotes(opts, "Content-import policy issues", files, n8n.SourceControlledFile.DescribeContentImportPolicy)
+}
+
+// writeSourceControlNotes writes one stderr line per file that describe has
+// something to say about, under a counted heading, or nothing at all.
+func writeSourceControlNotes(opts Options, heading string, files []n8n.SourceControlledFile, describe func(n8n.SourceControlledFile) string) {
 	lines := []string{}
 	for _, file := range files {
-		if description := file.DescribeContentImportPolicy(); description != "" {
+		if description := describe(file); description != "" {
 			lines = append(lines, fmt.Sprintf("  - %s (%s): %s", emptyDash(file.File), emptyDash(file.ID), description))
 		}
 	}
 	if len(lines) == 0 {
 		return
 	}
-	fmt.Fprintf(opts.Streams.Err, "Content-import policy issues (%d):\n", len(lines))
+	fmt.Fprintf(opts.Streams.Err, "%s (%d):\n", heading, len(lines))
 	for _, line := range lines {
 		fmt.Fprintln(opts.Streams.Err, line)
 	}
@@ -428,8 +448,12 @@ func sourceControlAPIError(err error, resolution config.Resolution, action strin
 	case n8n.IsStatus(err, http.StatusBadRequest):
 		return fmt.Errorf("%s rejected the source-control %s (400): check the direction, the commit message, the selected file IDs and types, and the auto-publish value: %w", resolution.URL, action, err)
 	case n8n.IsForbidden(err):
+		extra := "the instance also needs the licensed Source Control feature connected to Git."
+		if action != "push" {
+			extra += "\n  a pull that moves files to another project, or its preview, also needs the move scopes in 'n8n source-control pull --help'."
+		}
 		return forbiddenScopeError(err, resolution, "source-control "+action, allOf(sourceControlScope(action)),
-			"the instance also needs the licensed Source Control feature connected to Git.", sourceControlResource)
+			extra, sourceControlResource)
 	case n8n.IsNotFound(err), n8n.IsStatus(err, http.StatusServiceUnavailable):
 		return fmt.Errorf("%s does not serve source control (%d): it needs the licensed Source Control feature connected to a Git repository; run %s to see what this instance offers: %w",
 			resolution.URL, n8n.StatusCodeOf(err), discoverHint(sourceControlResource), err)

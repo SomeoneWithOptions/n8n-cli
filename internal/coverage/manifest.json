@@ -2818,6 +2818,28 @@
       "phase": 49,
       "command": "",
       "status": "planned"
+    },
+    {
+      "operationId": "deleteExecutionLimitScopePolicy",
+      "method": "DELETE",
+      "path": "/execution-limits/scopes/{scope}",
+      "tag": "ExecutionLimits",
+      "scope": "executionLimit:update",
+      "availability": "upstream-only",
+      "phase": 50,
+      "command": "",
+      "status": "planned"
+    },
+    {
+      "operationId": "getPromotionEnvironmentApplyPackageProjects",
+      "method": "GET",
+      "path": "/promotions/environments/{promotionEnvironmentId}/apply/package-projects",
+      "tag": "Promotions",
+      "scope": "promotions:readEnvironments",
+      "availability": "upstream-only",
+      "phase": 51,
+      "command": "",
+      "status": "planned"
     }
   ]
 }
